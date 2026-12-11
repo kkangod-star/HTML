@@ -2,784 +2,1592 @@
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>핸드폰 연동 테스트 앱</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI 영어교정 & 대화 스튜디오</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Noto Sans KR"', 'Inter', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca',
+            },
+          },
+        },
+      },
+    };
+  </script>
   <style>
+    * {
+      box-sizing: border-box;
+    }
     body {
-      font-family: 'Inter', 'Noto Sans KR', sans-serif;
+      font-family: 'Noto Sans KR', 'Inter', sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
       -webkit-tap-highlight-color: transparent;
     }
-    @keyframes pulseDot {
-      0%, 100% { opacity: 1; transform: scale(1); }
-      50% { opacity: 0.4; transform: scale(1.25); }
+
+    /* Custom smooth scrollbar for chat history */
+    .chat-scroll::-webkit-scrollbar {
+      width: 7px;
     }
-    .rec-dot {
-      animation: pulseDot 1.1s infinite ease-in-out;
+    .chat-scroll::-webkit-scrollbar-track {
+      background: #f1f5f9;
+      border-radius: 9999px;
+    }
+    .chat-scroll::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    .chat-scroll::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+
+    /* Recording pulse ring */
+    @keyframes pulseRing {
+      0% {
+        transform: scale(1);
+        box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.55);
+      }
+      70% {
+        transform: scale(1.06);
+        box-shadow: 0 0 0 16px rgba(239, 68, 68, 0);
+      }
+      100% {
+        transform: scale(1);
+        box-shadow: 0 0 0 0 rgba(239, 68, 68, 0);
+      }
+    }
+    .recording-active {
+      animation: pulseRing 1.4s infinite;
+    }
+
+    /* Live voice level meter bars */
+    .voice-meter-bar {
+      width: 4px;
+      height: 6px;
+      min-height: 5px;
+      max-height: 28px;
+      border-radius: 9999px;
+      background-color: #ef4444;
+      transition: height 65ms ease-out, opacity 120ms ease;
+    }
+
+    @keyframes fadeSlideDown {
+      from {
+        opacity: 0;
+        transform: translateY(-6px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+    .panel-reveal {
+      animation: fadeSlideDown 0.2s ease-out forwards;
     }
   </style>
 </head>
-<body class="min-h-screen bg-slate-100 text-slate-800 flex justify-center">
-  <!-- 모바일 최적화 단일 컨테이너 -->
-  <div class="w-full max-w-md min-h-screen bg-white shadow-xl flex flex-col border-x border-slate-200">
-    <!-- 상단 헤더 -->
-    <header class="sticky top-0 z-20 bg-slate-900 text-white px-4 py-3.5 border-b border-slate-800 flex items-center justify-between gap-2">
-      <div>
-        <h1 class="text-base font-extrabold tracking-tight">📱 핸드폰 연동 테스트</h1>
-        <p id="deviceStatusText" class="text-[11px] text-slate-400">카메라 · 녹음 · 음성인식 진단</p>
-      </div>
-      <button
-        type="button"
-        id="btnOpenApiModal"
-        class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 transition"
-      >
-        🔑 AI 미사용
-      </button>
-    </header>
-
-    <!-- 전역 알림/에러 메시지 박스 -->
-    <div id="statusBanner" class="hidden mx-4 mt-3 px-3.5 py-2.5 rounded-xl text-xs font-bold border"></div>
-
-    <!-- 메인 테스트 영역 -->
-    <main class="flex-1 p-4 flex flex-col gap-4 pb-8">
-
-      <!-- 1. 카메라 텍스트 캡처 & AI 검수 카드 -->
-      <section class="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 flex flex-col gap-3">
-        <div class="flex items-center justify-between">
-          <div>
-            <span class="text-[11px] font-bold px-2 py-0.5 rounded-md bg-blue-100 text-blue-700">STEP 1 · CAMERA + AI</span>
-            <h2 class="text-sm font-extrabold text-slate-900 mt-1">사진 촬영 → 텍스트 추출 및 AI 검수</h2>
-          </div>
-          <button
-            type="button"
-            id="btnClearCamera"
-            class="text-xs font-semibold text-slate-500 hover:text-slate-800 px-2 py-1 rounded-lg hover:bg-slate-200/60 transition"
-          >
-            초기화
-          </button>
-        </div>
-
-        <!-- 카메라 실행 입력 (capture="environment"로 후면 카메라 우선 실행) -->
-        <input
-          type="file"
-          id="cameraInput"
-          accept="image/*"
-          capture="environment"
-          class="hidden"
-        />
-
-        <div class="grid grid-cols-2 gap-2">
-          <button
-            type="button"
-            id="btnOpenCamera"
-            class="py-3 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white font-bold text-sm shadow-sm transition flex items-center justify-center gap-1.5"
-          >
-            <span>📷 사진 촬영</span>
-          </button>
-          <button
-            type="button"
-            id="btnAnalyzePhoto"
-            disabled
-            class="py-3 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 disabled:text-slate-500 active:scale-[0.99] text-white font-bold text-sm shadow-sm transition flex items-center justify-center gap-1.5"
-          >
-            <span>✨ 텍스트 AI 검수</span>
-          </button>
-        </div>
-
-        <!-- 촬영된 사진 미리보기 -->
-        <div id="photoPreviewWrap" class="hidden rounded-xl overflow-hidden border border-slate-200 bg-slate-900">
-          <img id="photoPreview" alt="촬영된 사진 미리보기" class="w-full max-h-56 object-contain mx-auto" />
-        </div>
-
-        <!-- 추출 및 검수된 텍스트 출력 영역 -->
-        <div class="flex flex-col gap-1.5">
-          <div class="flex items-center justify-between">
-            <label for="cameraResultText" class="text-xs font-bold text-slate-700">추출 텍스트 &amp; AI 검수 결과</label>
-            <button
-              type="button"
-              id="btnCopyCameraText"
-              class="text-[11px] font-bold text-blue-600 hover:text-blue-800"
-            >
-              복사
-            </button>
-          </div>
-          <textarea
-            id="cameraResultText"
-            rows="5"
-            placeholder="사진을 찍고 '텍스트 AI 검수'를 누르면 사진 속 텍스트만 읽어서 검수·정리된 결과가 여기에 적힙니다."
-            class="w-full rounded-xl border border-slate-300 bg-white p-3 text-xs leading-relaxed text-slate-800 focus:border-blue-500 focus:outline-none"
-          ></textarea>
-        </div>
-      </section>
-
-      <!-- 2. 마이크 녹음 & 자동 재생 카드 -->
-      <section class="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 flex flex-col gap-3">
-        <div class="flex items-center justify-between">
-          <div>
-            <span class="text-[11px] font-bold px-2 py-0.5 rounded-md bg-rose-100 text-rose-700">STEP 2 · VOICE RECORD</span>
-            <h2 class="text-sm font-extrabold text-slate-900 mt-1">내 목소리 녹음 → 완료 시 자동 재생</h2>
-          </div>
-          <div id="recIndicator" class="hidden items-center gap-1.5 text-xs font-bold text-rose-600">
-            <span class="w-2.5 h-2.5 rounded-full bg-rose-600 rec-dot inline-block"></span>
-            <span id="recTimer">00:00</span>
-          </div>
-        </div>
-
-        <div class="grid grid-cols-2 gap-2">
-          <button
-            type="button"
-            id="btnStartRecord"
-            class="py-3 px-3 rounded-xl bg-rose-600 hover:bg-rose-700 active:scale-[0.99] text-white font-bold text-sm shadow-sm transition flex items-center justify-center gap-1.5"
-          >
-            <span>🎙️ 녹음 시작</span>
-          </button>
-          <button
-            type="button"
-            id="btnStopRecord"
-            disabled
-            class="py-3 px-3 rounded-xl bg-slate-800 hover:bg-slate-900 disabled:bg-slate-300 disabled:text-slate-500 active:scale-[0.99] text-white font-bold text-sm shadow-sm transition flex items-center justify-center gap-1.5"
-          >
-            <span>⏹️ 녹음 끝내기</span>
-          </button>
-        </div>
-
-        <!-- 녹음 재생 플레이어 -->
-        <div class="rounded-xl border border-slate-200 bg-white p-3 flex flex-col gap-2">
-          <div class="flex items-center justify-between text-xs">
-            <span id="recordStatusLabel" class="font-semibold text-slate-500">아직 녹음된 오디오가 없습니다.</span>
-            <button
-              type="button"
-              id="btnReplayAudio"
-              disabled
-              class="px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-800 disabled:bg-slate-100 disabled:text-slate-400 font-bold transition"
-            >
-              ▶️ 다시 재생
-            </button>
-          </div>
-          <audio id="recordedAudio" controls playsinline class="w-full h-10"></audio>
-        </div>
-      </section>
-
-      <!-- 3. 실시간 음성인식 (STT) 카드 -->
-      <section class="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 flex flex-col gap-3">
-        <div class="flex items-center justify-between">
-          <div>
-            <span class="text-[11px] font-bold px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-700">STEP 3 · SPEECH RECOGNITION</span>
-            <h2 class="text-sm font-extrabold text-slate-900 mt-1">실시간 음성인식 (말한 내용 글자 변환)</h2>
-          </div>
-          <div class="flex items-center gap-1.5">
-            <select
-              id="sttLangSelect"
-              aria-label="음성인식 언어 선택"
-              class="text-xs font-bold rounded-lg border border-slate-300 bg-white px-2 py-1 text-slate-700 focus:border-emerald-500 focus:outline-none"
-            >
-              <option value="ko-KR">한국어</option>
-              <option value="en-US">English</option>
-              <option value="ja-JP">日本語</option>
-            </select>
-            <button
-              type="button"
-              id="btnClearStt"
-              class="text-xs font-semibold text-slate-500 hover:text-slate-800 px-2 py-1 rounded-lg hover:bg-slate-200/60 transition"
-            >
-              지우기
-            </button>
-          </div>
-        </div>
-
-        <div class="grid grid-cols-2 gap-2">
-          <button
-            type="button"
-            id="btnStartStt"
-            class="py-3 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white font-bold text-sm shadow-sm transition flex items-center justify-center gap-1.5"
-          >
-            <span>🗣️ 음성인식 시작</span>
-          </button>
-          <button
-            type="button"
-            id="btnStopStt"
-            disabled
-            class="py-3 px-3 rounded-xl bg-slate-800 hover:bg-slate-900 disabled:bg-slate-300 disabled:text-slate-500 active:scale-[0.99] text-white font-bold text-sm shadow-sm transition flex items-center justify-center gap-1.5"
-          >
-            <span>🛑 음성인식 중지</span>
-          </button>
-        </div>
-
-        <div class="flex flex-col gap-1.5">
-          <div class="flex items-center justify-between text-xs">
-            <span id="sttLiveBadge" class="font-semibold text-slate-500">대기 중</span>
-            <button
-              type="button"
-              id="btnCopySttText"
-              class="text-[11px] font-bold text-emerald-700 hover:text-emerald-900"
-            >
-              복사
-            </button>
-          </div>
-          <textarea
-            id="sttResultText"
-            rows="4"
-            placeholder="음성인식 시작을 누르고 말씀하시면 인식된 문장이 이곳에 적힙니다."
-            class="w-full rounded-xl border border-slate-300 bg-white p-3 text-xs leading-relaxed text-slate-800 focus:border-emerald-500 focus:outline-none"
-          ></textarea>
-        </div>
-      </section>
-
-    </main>
+<body class="min-h-screen flex flex-col bg-slate-50 text-slate-800">
+  <!-- Toast / Message Banner (replaces alert/confirm) -->
+  <div
+    id="toastBanner"
+    class="fixed top-4 left-1/2 -translate-x-1/2 z-50 hidden max-w-md w-[92%] rounded-2xl bg-slate-900 text-white px-4 py-3 text-sm font-medium shadow-xl border border-slate-700 flex items-center justify-between gap-3"
+    role="status"
+    aria-live="polite"
+  >
+    <span id="toastText"></span>
+    <button
+      id="toastCloseBtn"
+      type="button"
+      class="text-slate-300 hover:text-white px-2 py-0.5 rounded-lg text-xs font-semibold"
+      aria-label="알림 닫기"
+    >
+      닫기
+    </button>
   </div>
 
-  <!-- 앱 시작 시 API 키 입력 / 무시 선택 모달 -->
-  <div id="apiKeyModal" class="fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-xs flex items-center justify-center p-4">
-    <div class="w-full max-w-sm rounded-2xl bg-white shadow-2xl border border-slate-200 p-5 flex flex-col gap-4">
-      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-        <h2 class="text-base font-extrabold text-slate-900">🔑 Gemini AI API 키 설정</h2>
+  <!-- Top Navigation & Control Header -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200 shadow-xs">
+    <div class="max-w-4xl mx-auto px-2.5 sm:px-6 py-2 sm:py-3 flex flex-wrap items-center justify-between gap-1.5 sm:gap-2.5">
+      <!-- App Title -->
+      <div class="flex items-center gap-2">
+        <div class="w-7 h-7 sm:w-9 sm:h-9 rounded-lg sm:rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 flex items-center justify-center text-white text-xs sm:text-base font-bold shadow-sm">
+          AI
+        </div>
+        <div>
+          <h1 class="text-sm sm:text-lg font-bold text-slate-900 leading-tight">
+            AI 영어교정 &amp; 대화 앱
+          </h1>
+          <p class="hidden sm:block text-xs text-slate-500">
+            말하고 · 교정받고 · 원어민 표현까지 한 번에
+          </p>
+        </div>
       </div>
 
-      <div class="rounded-xl bg-slate-50 border border-slate-200 p-3 text-xs text-slate-600 leading-relaxed space-y-1.5">
-        <p>• <strong>API 키 입력</strong>: 촬영한 사진 속 <strong>텍스트만 추출하고 AI가 오탈자·문맥을 검수</strong>해 적어줍니다.</p>
-        <p>• <strong>무시하고 시작</strong>: 키 없이도 카메라 사진 미리보기, 목소리 녹음·재생, 음성인식 기능을 바로 테스트할 수 있습니다.</p>
-        <p>• <strong>보안 안내</strong>: 키는 저장소에 남지 않으며, <strong>창(탭)을 닫으면 즉시 삭제</strong>됩니다.</p>
+      <!-- Mode, Level, API Key, Reset Controls -->
+      <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 w-full sm:w-auto justify-between sm:justify-end">
+        <!-- Mode Switcher -->
+        <div class="inline-flex rounded-lg sm:rounded-xl bg-slate-100 p-0.5 sm:p-1 border border-slate-200" role="group" aria-label="모드 선택">
+          <button
+            id="modeConversationBtn"
+            type="button"
+            class="px-2 sm:px-3 py-1 sm:py-1.5 rounded-md sm:rounded-lg text-[11px] sm:text-sm font-semibold transition-all bg-indigo-600 text-white shadow-xs"
+          >
+            대화모드
+          </button>
+          <button
+            id="modeTranslateBtn"
+            type="button"
+            class="px-2 sm:px-3 py-1 sm:py-1.5 rounded-md sm:rounded-lg text-[11px] sm:text-sm font-semibold transition-all text-slate-600 hover:text-slate-900"
+          >
+            단순 번역모드
+          </button>
+        </div>
+
+        <!-- Difficulty Level Switcher (하 / 중 / 상) -->
+        <div class="inline-flex rounded-lg sm:rounded-xl bg-slate-100 p-0.5 sm:p-1 border border-slate-200" role="group" aria-label="난이도 선택">
+          <button
+            id="levelLowBtn"
+            type="button"
+            title="하: 어린이 눈높이 대화 및 교정"
+            class="px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-md sm:rounded-lg text-[11px] sm:text-sm font-semibold transition-all bg-emerald-600 text-white shadow-xs"
+          >
+            하
+          </button>
+          <button
+            id="levelMidBtn"
+            type="button"
+            title="중: 중고생 눈높이 대화 및 교정"
+            class="px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-md sm:rounded-lg text-[11px] sm:text-sm font-semibold transition-all text-slate-600 hover:text-slate-900"
+          >
+            중
+          </button>
+          <button
+            id="levelHighBtn"
+            type="button"
+            title="상: 원어민 수준의 대화 및 교정"
+            class="px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-md sm:rounded-lg text-[11px] sm:text-sm font-semibold transition-all text-slate-600 hover:text-slate-900"
+          >
+            상
+          </button>
+        </div>
+
+        <!-- API Key Button -->
+        <button
+          id="openApiModalBtn"
+          type="button"
+          class="px-2 sm:px-3 py-1 sm:py-2 rounded-lg sm:rounded-xl text-[11px] sm:text-sm font-semibold border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 flex items-center gap-1 transition"
+        >
+          <span>🔑</span>
+          <span id="apiStatusBadge">API 키 설정</span>
+        </button>
+
+        <!-- Reset Button (초기화) -->
+        <button
+          id="resetAppBtn"
+          type="button"
+          class="px-2 sm:px-3 py-1 sm:py-2 rounded-lg sm:rounded-xl text-[11px] sm:text-sm font-semibold border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 flex items-center gap-1 transition"
+          title="모든 대화와 기록을 초기화합니다"
+        >
+          <span>↻</span>
+          <span>새로고침</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Active Status Strip -->
+    <div class="bg-slate-100/90 border-t border-slate-200/80 px-2.5 sm:px-6 py-1">
+      <div class="max-w-4xl mx-auto flex flex-wrap items-center justify-between gap-1 text-[11px] text-slate-600">
+        <div id="statusSummary" class="font-medium text-slate-700">
+          현재: 대화모드 · 난이도 [하 - 어린이]
+        </div>
+        <div class="hidden sm:block text-[11px] text-slate-500">
+          버튼으로 열린 새 창(해설·설명·자연스럽게)은 다시 누르면 닫힙니다.
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-4xl w-full mx-auto px-2.5 sm:px-6 py-2.5 sm:py-4 flex flex-col gap-2.5 sm:gap-4">
+    <!-- Chat / Correction History Stream (Older items stack upward; user can scroll/drag up to read history) -->
+    <section
+      id="chatHistoryContainer"
+      aria-label="대화 및 교정 기록"
+      class="chat-scroll flex-1 min-h-[240px] max-h-[58vh] sm:max-h-[54vh] overflow-y-auto rounded-xl sm:rounded-2xl bg-white border border-slate-200 shadow-xs p-2.5 sm:p-5 space-y-3 sm:space-y-4 select-text"
+    >
+      <!-- Dynamic items rendered here -->
+    </section>
+
+    <!-- Compact Push-to-Talk Recording Zone -->
+    <section
+      aria-label="음성 녹음 영역"
+      class="rounded-xl sm:rounded-2xl bg-white border border-slate-200 shadow-xs px-3 py-3 sm:p-4 flex flex-col items-center justify-center gap-2.5"
+    >
+      <!-- Live Voice Level Bars (visible while recording) -->
+      <div
+        id="voiceLevelMeter"
+        aria-hidden="true"
+        class="h-7 flex items-center justify-center gap-1 opacity-0 pointer-events-none transition-opacity duration-150"
+      >
+        <span class="voice-meter-bar"></span>
+        <span class="voice-meter-bar"></span>
+        <span class="voice-meter-bar"></span>
+        <span class="voice-meter-bar"></span>
+        <span class="voice-meter-bar"></span>
+        <span class="voice-meter-bar"></span>
+        <span class="voice-meter-bar"></span>
+        <span class="voice-meter-bar"></span>
+        <span class="voice-meter-bar"></span>
       </div>
 
-      <div>
-        <label for="apiKeyInput" class="block text-xs font-bold text-slate-700 mb-1.5">
-          Gemini API Key (선택 사항)
+      <!-- Red Circle Recording Button Only -->
+      <button
+        id="recordHoldBtn"
+        type="button"
+        class="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-red-600 hover:bg-red-500 active:scale-95 text-white shadow-md flex items-center justify-center transition-all cursor-pointer select-none touch-none"
+        aria-label="녹음 버튼"
+      >
+        <span class="w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-white/95"></span>
+      </button>
+
+      <!-- Optional Compact Text Input Fallback -->
+      <form id="manualTextForm" class="w-full max-w-xl flex items-center gap-1.5">
+        <input
+          id="manualTextInput"
+          type="text"
+          placeholder="직접 입력 (한국어/영어)..."
+          class="flex-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
+        />
+        <button
+          type="submit"
+          class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold transition shrink-0"
+        >
+          전송
+        </button>
+      </form>
+    </section>
+  </main>
+
+  <!-- API Key Setup Modal (Shown first if no API key is entered, or when clicking API Key button) -->
+  <div
+    id="apiKeyModal"
+    class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="apiModalTitle"
+  >
+    <div class="w-full max-w-md rounded-2xl bg-white border border-slate-200 shadow-2xl p-5 sm:p-6 space-y-4 panel-reveal">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <h2 id="apiModalTitle" class="text-lg font-bold text-slate-900">
+            Gemini API 키 입력
+          </h2>
+          <p class="text-xs sm:text-sm text-slate-600 mt-1">
+            AI 대화 질문, 한국어 번역, 문법 교정, 자연스러운 원어민 표현 생성을 위해 API 키를 먼저 입력해주세요.
+          </p>
+        </div>
+        <button
+          id="closeApiModalBtn"
+          type="button"
+          class="text-slate-400 hover:text-slate-700 px-2 py-1 rounded-lg text-sm font-bold"
+          aria-label="모달 닫기"
+        >
+          ✕
+        </button>
+      </div>
+
+      <div class="space-y-2">
+        <label for="apiKeyInput" class="block text-xs font-semibold text-slate-700">
+          API Key
         </label>
         <input
-          type="password"
           id="apiKeyInput"
-          placeholder="AIzaSy... 형태의 API 키 입력"
+          type="password"
+          placeholder="AIza..."
           autocomplete="off"
-          class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-blue-600 focus:outline-none text-sm font-mono"
+          class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
         />
+        <p class="text-[11px] text-slate-500">
+          입력한 키는 이 브라우저 세션 및 로컬 저장소에만 보관되며 외부 서버로 별도 전송되지 않습니다.
+        </p>
       </div>
 
-      <div class="flex gap-2 pt-1">
+      <div class="flex items-center justify-end gap-2 pt-2">
         <button
+          id="clearApiKeyBtn"
           type="button"
-          id="btnIgnoreApiKey"
-          class="flex-1 py-2.5 px-3 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs transition"
+          class="px-3.5 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm font-semibold text-slate-600 hover:bg-slate-50"
         >
-          무시하고 시작
+          키 지우기
         </button>
         <button
+          id="saveApiKeyBtn"
           type="button"
-          id="btnSaveApiKey"
-          class="flex-1 py-2.5 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-sm transition"
+          class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-semibold shadow-sm"
         >
-          키 적용 후 시작
+          저장하고 시작하기
         </button>
       </div>
     </div>
   </div>
 
   <script>
-    // =========================================================================
-    // 1. 런타임 상태 관리 (API 키는 메모리에만 보관, 탭 종료 시 파기)
-    // =========================================================================
-    let runtimeApiKey = '';
-    let capturedBase64 = '';
-    let capturedMimeType = 'image/jpeg';
+    /**
+     * ============================================================================
+     * Application State & Configuration
+     * ============================================================================
+     */
+    const MODEL_NAME = 'gemini-3-flash-preview';
+    const STORAGE_KEYS = {
+      API_KEY: 'ai_eng_tutor_api_key_v1',
+      STATE: 'ai_eng_tutor_state_v1',
+    };
 
-    let mediaRecorder = null;
-    let audioChunks = [];
-    let currentAudioUrl = '';
-    let recIntervalId = null;
-    let recSeconds = 0;
+    // Level metadata defining how AI asks questions, corrects grammar, and explains
+    const LEVEL_PROFILES = {
+      low: {
+        id: 'low',
+        label: '하',
+        audience: '어린이 (초등학생 저학년~중학년 수준)',
+        guidance:
+          '아주 쉽고 친근한 단어와 짧은 문장을 사용하세요. 칭찬을 많이 해주고, 문법 설명도 어린이가 이해하기 쉽게 쉽고 다정하게 작성하세요.',
+      },
+      mid: {
+        id: 'mid',
+        label: '중',
+        audience: '중고생 (중·고등학생 수준)',
+        guidance:
+          '중·고등학생 교과 및 일상 회화 수준의 자연스러운 표현을 사용하세요. 핵심 문법 규칙(시제, 전치사, 관사, 수일치, 어순 등)을 명확하고 친절하게 짚어주세요.',
+      },
+      high: {
+        id: 'high',
+        label: '상',
+        audience: '원어민 수준 (고급 영어 화자 및 비즈니스/심화 회화 수준)',
+        guidance:
+          '원어민 수준의 세련된 어휘, 관용구, 자연스러운 뉘앙스를 사용하세요. 미세한 문법적 어색함이나 시제/뉘앙스 차이까지 날카롭고 깊이 있게 교정하고 설명하세요.',
+      },
+    };
 
-    let speechRecognition = null;
-    let isRecognizing = false;
-    let finalTranscript = '';
-
-    // 배너 알림 표시 함수 (alert() 대체)
-    function showBanner(message, type = 'info') {
-      const banner = document.getElementById('statusBanner');
-      if (!banner) return;
-      banner.textContent = message;
-      banner.className = 'mx-4 mt-3 px-3.5 py-2.5 rounded-xl text-xs font-bold border ';
-      if (type === 'error') {
-        banner.className += 'bg-rose-50 text-rose-700 border-rose-200';
-      } else if (type === 'success') {
-        banner.className += 'bg-emerald-50 text-emerald-700 border-emerald-200';
-      } else {
-        banner.className += 'bg-blue-50 text-blue-700 border-blue-200';
-      }
-      banner.classList.remove('hidden');
-      clearTimeout(showBanner._timer);
-      showBanner._timer = setTimeout(() => {
-        banner.classList.add('hidden');
-      }, 4500);
+    function createInitialState() {
+      return {
+        mode: 'conversation', // 'conversation' | 'translate'
+        level: 'low',          // 'low' | 'mid' | 'high'
+        entries: [],           // Array of turn records rendered chronologically (older at top, newer below)
+        conversationHistory: [], // Lightweight context for multi-turn conversation mode
+      };
     }
 
-    function updateApiBadge() {
-      const btn = document.getElementById('btnOpenApiModal');
-      if (!btn) return;
-      if (runtimeApiKey && runtimeApiKey.trim()) {
-        btn.textContent = '🔑 AI 활성';
-        btn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-950 hover:bg-emerald-900 border border-emerald-700 text-emerald-300 transition';
-      } else {
-        btn.textContent = '🔑 AI 미사용';
-        btn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 transition';
-      }
+    let appState = createInitialState();
+    let apiKey = '';
+    let isProcessing = false;
+    let isRecording = false;
+    let recognition = null;
+    let accumulatedTranscript = '';
+    let interimTranscript = '';
+    let speechSupported = false;
+
+    // Web Audio API state for real-time microphone level meter
+    let audioContext = null;
+    let analyserNode = null;
+    let micStream = null;
+    let micSourceNode = null;
+    let meterAnimationId = null;
+    let meterDataArray = null;
+
+    /**
+     * ============================================================================
+     * DOM Element References
+     * ============================================================================
+     */
+    const els = {
+      toastBanner: document.getElementById('toastBanner'),
+      toastText: document.getElementById('toastText'),
+      toastCloseBtn: document.getElementById('toastCloseBtn'),
+
+      modeConversationBtn: document.getElementById('modeConversationBtn'),
+      modeTranslateBtn: document.getElementById('modeTranslateBtn'),
+
+      levelLowBtn: document.getElementById('levelLowBtn'),
+      levelMidBtn: document.getElementById('levelMidBtn'),
+      levelHighBtn: document.getElementById('levelHighBtn'),
+
+      openApiModalBtn: document.getElementById('openApiModalBtn'),
+      apiStatusBadge: document.getElementById('apiStatusBadge'),
+      resetAppBtn: document.getElementById('resetAppBtn'),
+      statusSummary: document.getElementById('statusSummary'),
+
+      chatHistoryContainer: document.getElementById('chatHistoryContainer'),
+
+      voiceLevelMeter: document.getElementById('voiceLevelMeter'),
+      recordHoldBtn: document.getElementById('recordHoldBtn'),
+
+      manualTextForm: document.getElementById('manualTextForm'),
+      manualTextInput: document.getElementById('manualTextInput'),
+
+      apiKeyModal: document.getElementById('apiKeyModal'),
+      closeApiModalBtn: document.getElementById('closeApiModalBtn'),
+      apiKeyInput: document.getElementById('apiKeyInput'),
+      saveApiKeyBtn: document.getElementById('saveApiKeyBtn'),
+      clearApiKeyBtn: document.getElementById('clearApiKeyBtn'),
+    };
+
+    /**
+     * ============================================================================
+     * UI Notification & Persistence Helpers
+     * ============================================================================
+     */
+    let toastTimeout = null;
+    function showToast(message, durationMs = 3600) {
+      els.toastText.textContent = message;
+      els.toastBanner.classList.remove('hidden');
+      if (toastTimeout) clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        els.toastBanner.classList.add('hidden');
+      }, durationMs);
     }
 
-    function closeApiModal() {
-      document.getElementById('apiKeyModal').classList.add('hidden');
+    function saveApiKeyToStorage(key) {
+      apiKey = (key || '').trim();
+      try {
+        if (apiKey) {
+          localStorage.setItem(STORAGE_KEYS.API_KEY, apiKey);
+        } else {
+          localStorage.removeItem(STORAGE_KEYS.API_KEY);
+        }
+      } catch (e) {
+        // Ignore storage quota or private mode issues
+      }
       updateApiBadge();
     }
 
-    function clearSensitiveKey() {
-      runtimeApiKey = '';
-      const input = document.getElementById('apiKeyInput');
-      if (input) input.value = '';
+    function loadApiKeyFromStorage() {
+      try {
+        apiKey = (localStorage.getItem(STORAGE_KEYS.API_KEY) || '').trim();
+      } catch (e) {
+        apiKey = '';
+      }
+      updateApiBadge();
     }
 
-    // 창/탭을 닫거나 숨길 때 API 키 및 임시 리소스 정리
-    window.addEventListener('beforeunload', () => {
-      clearSensitiveKey();
-      if (currentAudioUrl) {
-        URL.revokeObjectURL(currentAudioUrl);
-      }
-    });
-
-    window.addEventListener('pagehide', () => {
-      clearSensitiveKey();
-    });
-
-    // API 키 모달 버튼 이벤트
-    document.getElementById('btnSaveApiKey').addEventListener('click', () => {
-      const val = document.getElementById('apiKeyInput').value.trim();
-      runtimeApiKey = val;
-      closeApiModal();
-      if (runtimeApiKey) {
-        showBanner('Gemini API 키가 적용되었습니다. (창을 닫으면 자동 삭제)', 'success');
+    function updateApiBadge() {
+      if (apiKey) {
+        els.apiStatusBadge.textContent = 'API 키 연결됨';
+        els.openApiModalBtn.classList.remove('border-slate-300', 'text-slate-700');
+        els.openApiModalBtn.classList.add('border-emerald-300', 'bg-emerald-50', 'text-emerald-800');
       } else {
-        showBanner('API 키 없이 시작합니다. (카메라/녹음/음성인식 사용 가능)', 'info');
-      }
-    });
-
-    document.getElementById('btnIgnoreApiKey').addEventListener('click', () => {
-      clearSensitiveKey();
-      closeApiModal();
-      showBanner('API 키 없이 시작합니다.', 'info');
-    });
-
-    document.getElementById('apiKeyInput').addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') {
-        e.preventDefault();
-        document.getElementById('btnSaveApiKey').click();
-      }
-    });
-
-    document.getElementById('btnOpenApiModal').addEventListener('click', () => {
-      document.getElementById('apiKeyInput').value = runtimeApiKey;
-      document.getElementById('btnIgnoreApiKey').textContent = runtimeApiKey ? '키 삭제 및 끄기' : '무시하고 닫기';
-      document.getElementById('apiKeyModal').classList.remove('hidden');
-      document.getElementById('apiKeyInput').focus();
-    });
-
-    // =========================================================================
-    // 2. 사진 촬영 → 텍스트만 캡처 후 Gemini AI 검수
-    // =========================================================================
-    const cameraInput = document.getElementById('cameraInput');
-    const btnOpenCamera = document.getElementById('btnOpenCamera');
-    const btnAnalyzePhoto = document.getElementById('btnAnalyzePhoto');
-    const photoPreviewWrap = document.getElementById('photoPreviewWrap');
-    const photoPreview = document.getElementById('photoPreview');
-    const cameraResultText = document.getElementById('cameraResultText');
-
-    btnOpenCamera.addEventListener('click', () => {
-      cameraInput.value = '';
-      cameraInput.click();
-    });
-
-    cameraInput.addEventListener('change', (e) => {
-      const file = e.target.files && e.target.files[0];
-      if (!file) return;
-
-      const reader = new FileReader();
-      reader.onload = () => {
-        const dataUrl = String(reader.result || '');
-        const match = dataUrl.match(/^data:([^;]+);base64,(.+)$/);
-        if (!match) {
-          showBanner('이미지를 읽는 중 문제가 발생했습니다.', 'error');
-          return;
-        }
-        capturedMimeType = match[1] || 'image/jpeg';
-        capturedBase64 = match[2] || '';
-
-        photoPreview.src = dataUrl;
-        photoPreviewWrap.classList.remove('hidden');
-        btnAnalyzePhoto.disabled = false;
-
-        if (runtimeApiKey) {
-          analyzeCapturedTextWithAI();
-        } else {
-          showBanner('사진이 촬영되었습니다. AI 검수를 쓰려면 상단 🔑 버튼에서 API 키를 입력하세요.', 'info');
-        }
-      };
-      reader.onerror = () => {
-        showBanner('사진 파일 로딩에 실패했습니다.', 'error');
-      };
-      reader.readAsDataURL(file);
-    });
-
-    async function analyzeCapturedTextWithAI() {
-      if (!capturedBase64) {
-        showBanner('먼저 사진을 촬영해 주세요.', 'error');
-        return;
-      }
-      if (!runtimeApiKey || !runtimeApiKey.trim()) {
-        showBanner('AI 검수를 위해 Gemini API 키를 먼저 입력해 주세요.', 'error');
-        document.getElementById('apiKeyModal').classList.remove('hidden');
-        return;
-      }
-
-      const prevBtnText = btnAnalyzePhoto.textContent;
-      btnAnalyzePhoto.disabled = true;
-      btnAnalyzePhoto.textContent = '⏳ AI 검수 중...';
-      cameraResultText.value = '사진 속 텍스트를 추출하고 AI로 검수하는 중입니다...';
-
-      const prompt = [
-        '이 사진에서 보이는 텍스트(글자)만 정확하게 읽고 추출한 뒤, 오탈자·띄어쓰기·문맥을 검수해서 정리해 주세요.',
-        '사진의 배경이나 사물 묘사는 제외하고 텍스트 추출 및 검수 내용만 작성하세요.',
-        '출력 형식:',
-        '[추출된 원문 텍스트]',
-        '(사진 속 글자 그대로)',
-        '',
-        '[AI 검수 및 교정 텍스트]',
-        '(오탈자·띄어쓰기·자연스러운 표현으로 검수한 결과)',
-        '',
-        '[검수 메모]',
-        '(수정된 부분이나 특이사항을 간략히 1~3줄로 요약; 글자가 없으면 "사진에서 읽을 수 있는 텍스트가 없습니다."라고만 적으세요.)'
-      ].join('\n');
-
-      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${encodeURIComponent(runtimeApiKey.trim())}`;
-
-      const payload = {
-        contents: [
-          {
-            role: 'user',
-            parts: [
-              { text: prompt },
-              {
-                inlineData: {
-                  mimeType: capturedMimeType,
-                  data: capturedBase64
-                }
-              }
-            ]
-          }
-        ]
-      };
-
-      let delay = 1000;
-      const maxRetries = 2;
-
-      try {
-        for (let attempt = 0; attempt <= maxRetries; attempt++) {
-          const response = await fetch(apiUrl, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload)
-          });
-
-          if (!response.ok) {
-            if ((response.status === 429 || response.status >= 500) && attempt < maxRetries) {
-              await new Promise(r => setTimeout(r, delay));
-              delay *= 2;
-              continue;
-            }
-            const errJson = await response.json().catch(() => ({}));
-            const errMsg = errJson?.error?.message || `HTTP ${response.status}`;
-            throw new Error(errMsg);
-          }
-
-          const result = await response.json();
-          const textOut = result?.candidates?.[0]?.content?.parts?.[0]?.text;
-          if (!textOut) {
-            throw new Error('AI 응답 텍스트가 비어 있습니다.');
-          }
-
-          cameraResultText.value = textOut.trim();
-          showBanner('사진 텍스트 추출 및 AI 검수가 완료되었습니다!', 'success');
-          return;
-        }
-      } catch (err) {
-        cameraResultText.value = '';
-        showBanner(`AI 검수 실패: ${err.message || '네트워크 또는 API 키 오류'}`, 'error');
-      } finally {
-        btnAnalyzePhoto.disabled = !capturedBase64;
-        btnAnalyzePhoto.textContent = '✨ 텍스트 AI 검수';
-        void prevBtnText;
+        els.apiStatusBadge.textContent = 'API 키 입력 필요';
+        els.openApiModalBtn.classList.remove('border-emerald-300', 'bg-emerald-50', 'text-emerald-800');
+        els.openApiModalBtn.classList.add('border-slate-300', 'text-slate-700');
       }
     }
 
-    btnAnalyzePhoto.addEventListener('click', analyzeCapturedTextWithAI);
-
-    document.getElementById('btnClearCamera').addEventListener('click', () => {
-      capturedBase64 = '';
-      cameraInput.value = '';
-      photoPreview.src = '';
-      photoPreviewWrap.classList.add('hidden');
-      cameraResultText.value = '';
-      btnAnalyzePhoto.disabled = true;
-    });
-
-    document.getElementById('btnCopyCameraText').addEventListener('click', () => {
-      copyFromTextarea(cameraResultText, '추출/검수 텍스트를 복사했습니다.');
-    });
-
-    // =========================================================================
-    // 3. 내 목소리 녹음 & 녹음 종료 시 자동 재생
-    // =========================================================================
-    const btnStartRecord = document.getElementById('btnStartRecord');
-    const btnStopRecord = document.getElementById('btnStopRecord');
-    const btnReplayAudio = document.getElementById('btnReplayAudio');
-    const recordedAudio = document.getElementById('recordedAudio');
-    const recordStatusLabel = document.getElementById('recordStatusLabel');
-    const recIndicator = document.getElementById('recIndicator');
-    const recTimer = document.getElementById('recTimer');
-
-    function formatDuration(sec) {
-      const m = String(Math.floor(sec / 60)).padStart(2, '0');
-      const s = String(sec % 60).padStart(2, '0');
-      return `${m}:${s}`;
+    function openApiModal() {
+      els.apiKeyInput.value = apiKey;
+      els.apiKeyModal.classList.remove('hidden');
+      els.apiKeyModal.classList.add('flex');
+      setTimeout(() => els.apiKeyInput.focus(), 50);
     }
 
-    btnStartRecord.addEventListener('click', async () => {
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        showBanner('이 브라우저/환경에서는 마이크 녹음(getUserMedia)을 지원하지 않습니다.', 'error');
-        return;
-      }
-      if (typeof MediaRecorder === 'undefined') {
-        showBanner('이 브라우저는 MediaRecorder 녹음을 지원하지 않습니다.', 'error');
-        return;
-      }
+    function closeApiModal() {
+      els.apiKeyModal.classList.add('hidden');
+      els.apiKeyModal.classList.remove('flex');
+    }
 
+    function saveAppState() {
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({
-          audio: {
-            echoCancellation: true,
-            noiseSuppression: true,
-            autoGainControl: true
-          }
-        });
+        localStorage.setItem(STORAGE_KEYS.STATE, JSON.stringify(appState));
+      } catch (e) {
+        // Ignore storage errors
+      }
+    }
 
-        audioChunks = [];
-        let options = {};
-        if (typeof MediaRecorder.isTypeSupported === 'function') {
-          if (MediaRecorder.isTypeSupported('audio/webm;codecs=opus')) {
-            options = { mimeType: 'audio/webm;codecs=opus' };
-          } else if (MediaRecorder.isTypeSupported('audio/mp4')) {
-            options = { mimeType: 'audio/mp4' };
+    function loadAppState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEYS.STATE);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') {
+            appState = {
+              mode: parsed.mode === 'translate' ? 'translate' : 'conversation',
+              level: ['low', 'mid', 'high'].includes(parsed.level) ? parsed.level : 'low',
+              entries: Array.isArray(parsed.entries) ? parsed.entries : [],
+              conversationHistory: Array.isArray(parsed.conversationHistory) ? parsed.conversationHistory : [],
+            };
           }
         }
+      } catch (e) {
+        appState = createInitialState();
+      }
+    }
 
-        mediaRecorder = new MediaRecorder(stream, options);
+    /**
+     * ============================================================================
+     * Text-to-Speech (듣기) Helper
+     * ============================================================================
+     */
+    function speakEnglish(text) {
+      if (!text || !text.trim()) {
+        showToast('읽어줄 영어 문장이 없습니다.');
+        return;
+      }
+      if (!('speechSynthesis' in window)) {
+        showToast('이 브라우저는 음성 읽어주기(TTS)를 지원하지 않습니다.');
+        return;
+      }
+      try {
+        window.speechSynthesis.cancel();
+        const utterance = new SpeechSynthesisUtterance(text.trim());
+        utterance.lang = 'en-US';
+        utterance.rate = appState.level === 'low' ? 0.88 : appState.level === 'mid' ? 0.98 : 1.05;
+        utterance.pitch = 1.0;
 
-        mediaRecorder.ondataavailable = (event) => {
-          if (event.data && event.data.size > 0) {
-            audioChunks.push(event.data);
-          }
+        const voices = window.speechSynthesis.getVoices();
+        const preferredVoice =
+          voices.find((v) => v.lang && v.lang.toLowerCase().startsWith('en-us')) ||
+          voices.find((v) => v.lang && v.lang.toLowerCase().startsWith('en'));
+        if (preferredVoice) {
+          utterance.voice = preferredVoice;
+        }
+
+        utterance.onerror = () => {
+          showToast('음성 재생 중 문제가 발생했습니다.');
         };
 
-        mediaRecorder.onstop = () => {
-          clearInterval(recIntervalId);
-          recIndicator.classList.add('hidden');
-          recIndicator.classList.remove('flex');
-          btnStartRecord.disabled = false;
-          btnStopRecord.disabled = true;
-
-          // 마이크 스트림 트랙 해제
-          stream.getTracks().forEach(track => track.stop());
-
-          const blobType = mediaRecorder.mimeType || 'audio/webm';
-          const audioBlob = new Blob(audioChunks, { type: blobType });
-          if (audioBlob.size === 0) {
-            recordStatusLabel.textContent = '녹음된 데이터가 비어 있습니다.';
-            showBanner('녹음된 소리가 감지되지 않았습니다.', 'error');
-            return;
-          }
-
-          if (currentAudioUrl) {
-            URL.revokeObjectURL(currentAudioUrl);
-          }
-          currentAudioUrl = URL.createObjectURL(audioBlob);
-          recordedAudio.src = currentAudioUrl;
-          btnReplayAudio.disabled = false;
-          recordStatusLabel.textContent = '녹음 완료! 자동으로 재생합니다.';
-
-          // 녹음 끝내면 즉시 재생 시도
-          recordedAudio.play().then(() => {
-            showBanner('녹음이 끝나서 내 목소리를 재생 중입니다.', 'success');
-          }).catch(() => {
-            showBanner('녹음이 완료되었습니다. 재생 버튼을 눌러 들어보세요.', 'info');
-          });
-        };
-
-        mediaRecorder.start();
-        recSeconds = 0;
-        recTimer.textContent = '00:00';
-        recIndicator.classList.remove('hidden');
-        recIndicator.classList.add('flex');
-        recordStatusLabel.textContent = '목소리를 녹음하는 중입니다...';
-        btnStartRecord.disabled = true;
-        btnStopRecord.disabled = false;
-
-        recIntervalId = setInterval(() => {
-          recSeconds += 1;
-          recTimer.textContent = formatDuration(recSeconds);
-        }, 1000);
-
-        showBanner('마이크 녹음을 시작했습니다.', 'info');
-      } catch (err) {
-        showBanner(`마이크 권한/연결 오류: ${err.message || '마이크 허용 여부를 확인하세요.'}`, 'error');
+        window.speechSynthesis.speak(utterance);
+      } catch (e) {
+        showToast('음성 재생을 시작할 수 없습니다.');
       }
-    });
+    }
 
-    btnStopRecord.addEventListener('click', () => {
-      if (mediaRecorder && mediaRecorder.state !== 'inactive') {
-        mediaRecorder.stop();
-      }
-    });
-
-    btnReplayAudio.addEventListener('click', () => {
-      if (!recordedAudio.src) return;
-      recordedAudio.currentTime = 0;
-      recordedAudio.play().catch(() => {
-        showBanner('오디오 재생을 시작할 수 없습니다.', 'error');
-      });
-    });
-
-    // =========================================================================
-    // 4. 실시간 음성인식 (Web Speech API)
-    // =========================================================================
-    const btnStartStt = document.getElementById('btnStartStt');
-    const btnStopStt = document.getElementById('btnStopStt');
-    const sttLangSelect = document.getElementById('sttLangSelect');
-    const sttLiveBadge = document.getElementById('sttLiveBadge');
-    const sttResultText = document.getElementById('sttResultText');
-
-    const SpeechRecognitionCtor = window.SpeechRecognition || window.webkitSpeechRecognition;
-
+    /**
+     * ============================================================================
+     * Speech Recognition (누르는 동안 녹음 -> 떼면 자동 문자화)
+     * ============================================================================
+     */
     function initSpeechRecognition() {
-      if (!SpeechRecognitionCtor) return null;
-      const rec = new SpeechRecognitionCtor();
-      rec.continuous = true;
-      rec.interimResults = true;
-      rec.maxAlternatives = 1;
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRecognition) {
+        speechSupported = false;
+        return;
+      }
 
-      rec.onstart = () => {
-        isRecognizing = true;
-        btnStartStt.disabled = true;
-        btnStopStt.disabled = false;
-        sttLiveBadge.textContent = '🎧 듣는 중... 말씀해 주세요';
-        sttLiveBadge.className = 'font-bold text-emerald-600';
+      speechSupported = true;
+      recognition = new SpeechRecognition();
+      recognition.continuous = true;
+      recognition.interimResults = true;
+      // Support both Korean and English seamlessly by letting browser recognize speech;
+      // default to ko-KR so Korean & mixed speech are captured clearly, while AI handles both KO & EN.
+      recognition.lang = 'ko-KR';
+
+      recognition.onstart = () => {
+        isRecording = true;
+        updateRecordingVisuals(true);
       };
 
-      rec.onresult = (event) => {
-        let interimTranscript = '';
+      recognition.onresult = (event) => {
+        let finalChunk = '';
+        let interimChunk = '';
         for (let i = event.resultIndex; i < event.results.length; i++) {
           const transcript = event.results[i][0].transcript;
           if (event.results[i].isFinal) {
-            finalTranscript += transcript + ' ';
+            finalChunk += transcript + ' ';
           } else {
-            interimTranscript += transcript;
+            interimChunk += transcript;
           }
         }
-        sttResultText.value = (finalTranscript + interimTranscript).trimStart();
+        if (finalChunk.trim()) {
+          accumulatedTranscript = (accumulatedTranscript + ' ' + finalChunk).trim();
+        }
+        interimTranscript = interimChunk.trim();
       };
 
-      rec.onerror = (event) => {
-        const errCode = event.error || 'unknown';
-        if (errCode === 'no-speech') {
-          sttLiveBadge.textContent = '음성이 감지되지 않았습니다.';
-        } else if (errCode === 'not-allowed' || errCode === 'service-not-allowed') {
-          showBanner('마이크 또는 음성인식 권한이 거부되었습니다.', 'error');
-        } else {
-          showBanner(`음성인식 알림: ${errCode}`, 'error');
+      recognition.onerror = (event) => {
+        if (event.error === 'not-allowed') {
+          showToast('마이크 권한이 거부되었습니다. 브라우저 설정에서 마이크를 허용해주세요.');
+        } else if (event.error !== 'no-speech' && event.error !== 'aborted') {
+          showToast('음성 인식 중 오류가 발생했습니다: ' + event.error);
         }
       };
 
-      rec.onend = () => {
-        isRecognizing = false;
-        btnStartStt.disabled = false;
-        btnStopStt.disabled = true;
-        sttLiveBadge.textContent = '음성인식 종료됨';
-        sttLiveBadge.className = 'font-semibold text-slate-500';
+      recognition.onend = () => {
+        const wasRecording = isRecording;
+        isRecording = false;
+        updateRecordingVisuals(false);
+
+        const finalText = (accumulatedTranscript + ' ' + interimTranscript).trim();
+        accumulatedTranscript = '';
+        interimTranscript = '';
+
+        if (wasRecording && finalText) {
+          handleUserUtterance(finalText);
+        } else if (wasRecording && !finalText) {
+          showToast('음성이 감지되지 않았습니다. 버튼을 길게 누르며 말해보세요.');
+        }
       };
-
-      return rec;
     }
 
-    btnStartStt.addEventListener('click', () => {
-      if (!SpeechRecognitionCtor) {
-        showBanner('이 브라우저는 Web Speech 음성인식을 지원하지 않습니다. (Chrome/Safari 최신 버전 권장)', 'error');
-        return;
+    function updateRecordingVisuals(active) {
+      const bars = els.voiceLevelMeter
+        ? Array.from(els.voiceLevelMeter.querySelectorAll('.voice-meter-bar'))
+        : [];
+      if (active) {
+        els.recordHoldBtn.classList.add('recording-active', '!bg-red-500');
+        els.recordHoldBtn.classList.remove('bg-red-600');
+        if (els.voiceLevelMeter) {
+          els.voiceLevelMeter.classList.remove('opacity-0');
+          els.voiceLevelMeter.classList.add('opacity-100');
+        }
+      } else {
+        els.recordHoldBtn.classList.remove('recording-active', '!bg-red-500');
+        els.recordHoldBtn.classList.add('bg-red-600');
+        if (els.voiceLevelMeter) {
+          els.voiceLevelMeter.classList.remove('opacity-100');
+          els.voiceLevelMeter.classList.add('opacity-0');
+        }
+        bars.forEach((bar) => {
+          bar.style.height = '6px';
+        });
       }
-      if (isRecognizing) return;
+    }
 
-      finalTranscript = sttResultText.value.trim() ? sttResultText.value.trim() + ' ' : '';
-      speechRecognition = initSpeechRecognition();
-      speechRecognition.lang = sttLangSelect.value || 'ko-KR';
+    /**
+     * Starts live microphone volume analysis so bars rise and fall with voice input
+     */
+    async function startVoiceLevelMeter() {
+      stopVoiceLevelMeter();
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
 
       try {
-        speechRecognition.start();
-        showBanner(`음성인식(${speechRecognition.lang})을 시작합니다.`, 'success');
-      } catch (err) {
-        showBanner(`음성인식 시작 오류: ${err.message || ''}`, 'error');
-      }
-    });
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
 
-    btnStopStt.addEventListener('click', () => {
-      if (speechRecognition && isRecognizing) {
-        speechRecognition.stop();
-      }
-    });
+        micStream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true,
+          },
+        });
 
-    document.getElementById('btnClearStt').addEventListener('click', () => {
-      finalTranscript = '';
-      sttResultText.value = '';
-    });
+        // If user released the record button while awaiting getUserMedia, clean up immediately
+        if (!isRecording) {
+          stopVoiceLevelMeter();
+          return;
+        }
 
-    document.getElementById('btnCopySttText').addEventListener('click', () => {
-      copyFromTextarea(sttResultText, '음성인식 텍스트를 복사했습니다.');
-    });
+        audioContext = new AudioCtx();
+        if (audioContext.state === 'suspended') {
+          await audioContext.resume();
+        }
+        analyserNode = audioContext.createAnalyser();
+        analyserNode.fftSize = 128;
+        analyserNode.smoothingTimeConstant = 0.72;
 
-    // =========================================================================
-    // 5. 클립보드 복사 헬퍼 & 기기 지원 여부 진단
-    // =========================================================================
-    function copyFromTextarea(textareaEl, successMsg) {
-      if (!textareaEl || !textareaEl.value.trim()) {
-        showBanner('복사할 텍스트가 없습니다.', 'error');
-        return;
-      }
-      textareaEl.select();
-      textareaEl.setSelectionRange(0, textareaEl.value.length);
-      try {
-        document.execCommand('copy');
-        showBanner(successMsg, 'success');
+        micSourceNode = audioContext.createMediaStreamSource(micStream);
+        micSourceNode.connect(analyserNode);
+
+        meterDataArray = new Uint8Array(analyserNode.frequencyBinCount);
+        const bars = Array.from(els.voiceLevelMeter.querySelectorAll('.voice-meter-bar'));
+        const centerIndex = (bars.length - 1) / 2;
+
+        const animateMeter = () => {
+          if (!isRecording || !analyserNode || !meterDataArray) return;
+
+          analyserNode.getByteFrequencyData(meterDataArray);
+
+          // Compute average volume energy across speech frequency bins
+          let sum = 0;
+          const count = Math.min(meterDataArray.length, 32);
+          for (let i = 0; i < count; i++) {
+            sum += meterDataArray[i];
+          }
+          const avgVolume = count > 0 ? sum / count / 255 : 0;
+          const boosted = Math.min(1, avgVolume * 2.4);
+
+          bars.forEach((bar, idx) => {
+            const distFromCenter = Math.abs(idx - centerIndex) / (centerIndex || 1);
+            const centerWeight = 1 - distFromCenter * 0.42;
+            const binIndex = Math.min(
+              meterDataArray.length - 1,
+              Math.floor((idx / Math.max(1, bars.length - 1)) * 20) + 1
+            );
+            const binLevel = (meterDataArray[binIndex] || 0) / 255;
+            const combined = Math.min(1, (boosted * 0.65 + binLevel * 0.55) * centerWeight);
+            const heightPx = Math.max(5, Math.round(5 + combined * 23));
+            bar.style.height = `${heightPx}px`;
+          });
+
+          meterAnimationId = requestAnimationFrame(animateMeter);
+        };
+
+        meterAnimationId = requestAnimationFrame(animateMeter);
       } catch (e) {
-        showBanner('복사에 실패했습니다. 직접 길게 눌러 복사해 주세요.', 'error');
+        // Ignore microphone analyser errors if speech recognition still works
       }
     }
 
-    window.addEventListener('DOMContentLoaded', () => {
-      const hasCam = Boolean(navigator.mediaDevices && navigator.mediaDevices.getUserMedia) || Boolean(cameraInput);
-      const hasMic = Boolean(navigator.mediaDevices && navigator.mediaDevices.getUserMedia) && typeof MediaRecorder !== 'undefined';
-      const hasStt = Boolean(SpeechRecognitionCtor);
+    /**
+     * Stops live microphone volume analysis and releases audio stream
+     */
+    function stopVoiceLevelMeter() {
+      if (meterAnimationId) {
+        cancelAnimationFrame(meterAnimationId);
+        meterAnimationId = null;
+      }
+      if (micSourceNode) {
+        try {
+          micSourceNode.disconnect();
+        } catch (e) {}
+        micSourceNode = null;
+      }
+      if (micStream) {
+        micStream.getTracks().forEach((track) => {
+          try {
+            track.stop();
+          } catch (e) {}
+        });
+        micStream = null;
+      }
+      if (audioContext) {
+        audioContext.close().catch(() => {});
+        audioContext = null;
+      }
+      analyserNode = null;
+      meterDataArray = null;
 
-      const parts = [
-        `카메라:${hasCam ? 'O' : 'X'}`,
-        `녹음:${hasMic ? 'O' : 'X'}`,
-        `음성인식:${hasStt ? 'O' : 'X'}`
+      if (els.voiceLevelMeter) {
+        els.voiceLevelMeter.querySelectorAll('.voice-meter-bar').forEach((bar) => {
+          bar.style.height = '6px';
+        });
+      }
+    }
+
+    function startRecording() {
+      if (isProcessing) {
+        showToast('이전 응답을 처리 중입니다. 잠시만 기다려주세요.');
+        return;
+      }
+      if (!apiKey) {
+        showToast('먼저 Gemini API 키를 입력해주세요.');
+        openApiModal();
+        return;
+      }
+      if (!speechSupported || !recognition) {
+        showToast('음성 인식을 사용할 수 없는 환경입니다. 아래 텍스트 입력창을 이용해주세요.');
+        return;
+      }
+      if (isRecording) return;
+
+      accumulatedTranscript = '';
+      interimTranscript = '';
+      try {
+        if ('speechSynthesis' in window) {
+          window.speechSynthesis.cancel();
+        }
+        isRecording = true;
+        updateRecordingVisuals(true);
+        startVoiceLevelMeter();
+        recognition.start();
+      } catch (e) {
+        isRecording = false;
+        updateRecordingVisuals(false);
+        stopVoiceLevelMeter();
+      }
+    }
+
+    function stopRecording() {
+      stopVoiceLevelMeter();
+      if (!isRecording || !recognition) {
+        isRecording = false;
+        updateRecordingVisuals(false);
+        return;
+      }
+      try {
+        recognition.stop();
+      } catch (e) {
+        isRecording = false;
+        updateRecordingVisuals(false);
+      }
+    }
+
+    /**
+     * ============================================================================
+     * Gemini API Integration with Exponential Backoff & Structured JSON Schema
+     * ============================================================================
+     */
+    async function callGeminiWithRetry(payload, maxRetries = 3) {
+      if (!apiKey) {
+        throw new Error('API 키가 설정되지 않았습니다.');
+      }
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL_NAME}:generateContent?key=${encodeURIComponent(
+        apiKey
+      )}`;
+
+      let delayMs = 1000;
+      for (let attempt = 0; attempt <= maxRetries; attempt++) {
+        try {
+          const response = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+          });
+
+          if (!response.ok) {
+            const errData = await response.json().catch(() => ({}));
+            const errMsg = errData?.error?.message || `HTTP ${response.status}`;
+            if ((response.status === 429 || response.status >= 500) && attempt < maxRetries) {
+              await new Promise((r) => setTimeout(r, delayMs));
+              delayMs *= 2;
+              continue;
+            }
+            throw new Error(errMsg);
+          }
+
+          const data = await response.json();
+          const textPart = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (!textPart) {
+            throw new Error('AI 응답이 비어 있습니다.');
+          }
+          const cleanedJson = textPart
+            .replace(/^```json\s*/i, '')
+            .replace(/^```\s*/i, '')
+            .replace(/\s*```$/i, '')
+            .trim();
+          return JSON.parse(cleanedJson);
+        } catch (err) {
+          if (attempt < maxRetries && !(err instanceof SyntaxError)) {
+            await new Promise((r) => setTimeout(r, delayMs));
+            delayMs *= 2;
+            continue;
+          }
+          throw err;
+        }
+      }
+    }
+
+    /**
+     * Generates an opening AI question when entering Conversation Mode with empty history
+     */
+    async function generateInitialAiQuestion() {
+      if (!apiKey || isProcessing) return;
+      const levelInfo = LEVEL_PROFILES[appState.level];
+
+      setProcessingState(true);
+      try {
+        const systemInstruction = `영어 회화 튜터입니다. 난이도 [${levelInfo.label}: ${levelInfo.audience}]에 맞춰 짧은 첫 영어 질문 1개를 만드세요. ${levelInfo.guidance} 반드시 JSON만 반환하세요.`;
+
+        const payload = {
+          contents: [
+            {
+              role: 'user',
+              parts: [
+                {
+                  text: '첫 대화 질문 1개를 {"question_en":"...","question_ko":"..."} 형식으로 생성하세요.',
+                },
+              ],
+            },
+          ],
+          systemInstruction: { parts: [{ text: systemInstruction }] },
+          generationConfig: {
+            temperature: 0.5,
+            responseMimeType: 'application/json',
+            responseSchema: {
+              type: 'OBJECT',
+              properties: {
+                question_en: { type: 'STRING' },
+                question_ko: { type: 'STRING' },
+              },
+              required: ['question_en', 'question_ko'],
+              propertyOrdering: ['question_en', 'question_ko'],
+            },
+          },
+        };
+
+        const result = await callGeminiWithRetry(payload);
+        const entry = {
+          id: 'entry_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+          kind: 'ai_question',
+          mode: 'conversation',
+          level: appState.level,
+          englishText: (result.question_en || '').trim(),
+          koreanMeaning: (result.question_ko || '').trim(),
+          ui: {
+            showExplanation: false,
+          },
+          timestamp: new Date().toISOString(),
+        };
+
+        appState.entries.push(entry);
+        appState.conversationHistory.push({
+          role: 'assistant',
+          text: entry.englishText,
+        });
+        saveAppState();
+        renderAllEntries(true);
+      } catch (err) {
+        showToast('첫 질문 생성 실패: ' + err.message);
+      } finally {
+        setProcessingState(false);
+      }
+    }
+
+    /**
+     * Processes a user utterance (from speech recognition or manual input) in either
+     * 'conversation' mode or 'translate' mode.
+     */
+    async function handleUserUtterance(rawText) {
+      const userText = (rawText || '').trim();
+      if (!userText) return;
+
+      if (!apiKey) {
+        showToast('먼저 Gemini API 키를 입력해주세요.');
+        openApiModal();
+        return;
+      }
+
+      if (isProcessing) {
+        showToast('현재 응답을 생성 중입니다. 잠시만 기다려주세요.');
+        return;
+      }
+
+      const levelInfo = LEVEL_PROFILES[appState.level];
+      const currentMode = appState.mode;
+
+      setProcessingState(true);
+      try {
+        const recentContext =
+          currentMode === 'conversation'
+            ? appState.conversationHistory
+                .slice(-2)
+                .map((m) => `${m.role === 'assistant' ? 'AI' : '사용자'}: ${m.text}`)
+                .join('\n')
+            : '';
+
+        const modeInstructions =
+          currentMode === 'conversation'
+            ? '대화모드: 입력이 한국어면 난이도에 맞는 영어로 번역/교정하고, 영어면 문법을 교정해 corrected_en에 넣으세요. grammar_explanation에 틀린 점과 교정 이유를 한국어로 간결히 쓰고, native_expression(native_en, native_ko)에 원어민 표현을 제시하세요. 이어지는 다음 질문도 next_question_en, next_question_ko에 짧게 작성하세요.'
+            : '단순 번역모드: 입력이 한국어면 난이도에 맞는 영어로 번역하고, 영어면 문법을 교정해 corrected_en에 넣으세요. corrected_ko에 한국어 해석을, grammar_explanation에 핵심 교정/번역 포인트를, native_expression(native_en, native_ko)에 원어민 표현을 넣으세요. next_question_en과 next_question_ko는 ""로 두세요.';
+
+        const systemInstruction = `영어 교정 및 번역 AI입니다. 난이도 [${levelInfo.label}: ${levelInfo.audience}]. ${levelInfo.guidance} ${modeInstructions} 불필요한 장황한 설명을 줄이고 핵심만 명확히 JSON으로 답하세요.`;
+
+        const promptText = recentContext
+          ? `맥락:\n${recentContext}\n입력: "${userText}"`
+          : `입력: "${userText}"`;
+
+        const payload = {
+          contents: [{ role: 'user', parts: [{ text: promptText }] }],
+          systemInstruction: { parts: [{ text: systemInstruction }] },
+          generationConfig: {
+            temperature: 0.4,
+            responseMimeType: 'application/json',
+            responseSchema: {
+              type: 'OBJECT',
+              properties: {
+                corrected_en: { type: 'STRING' },
+                corrected_ko: { type: 'STRING' },
+                grammar_explanation: { type: 'STRING' },
+                native_en: { type: 'STRING' },
+                native_ko: { type: 'STRING' },
+                next_question_en: { type: 'STRING' },
+                next_question_ko: { type: 'STRING' },
+              },
+              required: [
+                'corrected_en',
+                'corrected_ko',
+                'grammar_explanation',
+                'native_en',
+                'native_ko',
+                'next_question_en',
+                'next_question_ko',
+              ],
+              propertyOrdering: [
+                'corrected_en',
+                'corrected_ko',
+                'grammar_explanation',
+                'native_en',
+                'native_ko',
+                'next_question_en',
+                'next_question_ko',
+              ],
+            },
+          },
+        };
+
+        const res = await callGeminiWithRetry(payload);
+
+        const userCorrectionEntry = {
+          id: 'entry_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+          kind: 'user_correction',
+          mode: currentMode,
+          level: appState.level,
+          originalInput: userText,
+          correctedEn: (res.corrected_en || '').trim(),
+          correctedKo: (res.corrected_ko || '').trim(),
+          grammarExplanation: (res.grammar_explanation || '').trim(),
+          nativeEn: (res.native_en || '').trim(),
+          nativeKo: (res.native_ko || '').trim(),
+          // Toggle states for expandable new panels (clicking again closes them)
+          ui: {
+            showTranslation: false,
+            showExplanation: false,
+            showNative: false,
+          },
+          timestamp: new Date().toISOString(),
+        };
+
+        appState.entries.push(userCorrectionEntry);
+        appState.conversationHistory.push({
+          role: 'user',
+          text: `${userText} (교정: ${userCorrectionEntry.correctedEn})`,
+        });
+
+        // In conversation mode, append AI's follow-up question right after the user's corrected turn
+        if (currentMode === 'conversation' && (res.next_question_en || '').trim()) {
+          const followUpEntry = {
+            id: 'entry_' + (Date.now() + 1) + '_' + Math.random().toString(36).slice(2, 7),
+            kind: 'ai_question',
+            mode: currentMode,
+            level: appState.level,
+            englishText: (res.next_question_en || '').trim(),
+            koreanMeaning: (res.next_question_ko || '').trim(),
+            ui: {
+              showExplanation: false,
+            },
+            timestamp: new Date().toISOString(),
+          };
+          appState.entries.push(followUpEntry);
+          appState.conversationHistory.push({
+            role: 'assistant',
+            text: followUpEntry.englishText,
+          });
+        }
+
+        saveAppState();
+        renderAllEntries(true);
+      } catch (err) {
+        showToast('AI 처리 중 오류가 발생했습니다: ' + err.message, 4500);
+      } finally {
+        setProcessingState(false);
+      }
+    }
+
+    function setProcessingState(busy) {
+      isProcessing = busy;
+      els.recordHoldBtn.disabled = busy;
+      els.manualTextInput.disabled = busy;
+      if (busy) {
+        els.recordHoldBtn.classList.add('opacity-70', 'cursor-not-allowed');
+      } else {
+        els.recordHoldBtn.classList.remove('opacity-70', 'cursor-not-allowed');
+      }
+    }
+
+    /**
+     * ============================================================================
+     * Rendering & Interactive Panels (듣기 / 해설 / 설명 / 자연스럽게)
+     * ============================================================================
+     */
+    function updateHeaderControlsUI() {
+      const isConv = appState.mode === 'conversation';
+      els.modeConversationBtn.className = isConv
+        ? 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-indigo-600 text-white shadow-xs'
+        : 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-600 hover:text-slate-900';
+
+      els.modeTranslateBtn.className = !isConv
+        ? 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-indigo-600 text-white shadow-xs'
+        : 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-600 hover:text-slate-900';
+
+      const levelButtons = [
+        { key: 'low', el: els.levelLowBtn },
+        { key: 'mid', el: els.levelMidBtn },
+        { key: 'high', el: els.levelHighBtn },
       ];
-      document.getElementById('deviceStatusText').textContent = parts.join(' · ');
+      levelButtons.forEach(({ key, el }) => {
+        const active = appState.level === key;
+        el.className = active
+          ? 'px-2.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-emerald-600 text-white shadow-xs'
+          : 'px-2.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-600 hover:text-slate-900';
+      });
 
-      const keyInput = document.getElementById('apiKeyInput');
-      if (keyInput) keyInput.focus();
+      const modeName = isConv ? '대화모드' : '단순 번역모드';
+      const levelInfo = LEVEL_PROFILES[appState.level];
+      els.statusSummary.textContent = `현재: ${modeName} · 난이도 [${levelInfo.label} - ${levelInfo.audience.split(' ')[0]}]`;
+    }
+
+    function createEmptyStateElement() {
+      const div = document.createElement('div');
+      div.className = 'h-full min-h-[240px] flex flex-col items-center justify-center text-center px-4 py-8 text-slate-500';
+      const isConv = appState.mode === 'conversation';
+      div.innerHTML = `
+        <div class="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center text-xl font-bold mb-3">
+          ${isConv ? '💬' : '🌐'}
+        </div>
+        <p class="text-sm sm:text-base font-semibold text-slate-700">
+          ${isConv ? 'AI와 영어로 대화하고 실시간 교정을 받아보세요' : '말하거나 입력한 문장을 번역하고 문법을 교정해드립니다'}
+        </p>
+        <p class="text-xs sm:text-sm text-slate-500 mt-1 max-w-md">
+          가운데 녹음 버튼을 길게 누른 뒤 말하고 손을 떼면 자동으로 문자화됩니다. 이전 대화는 위쪽에 쌓이며 스크롤/드래그로 확인할 수 있습니다.
+        </p>
+      `;
+      return div;
+    }
+
+    function renderAllEntries(scrollToBottom = false) {
+      updateHeaderControlsUI();
+      els.chatHistoryContainer.innerHTML = '';
+
+      if (!appState.entries.length) {
+        els.chatHistoryContainer.appendChild(createEmptyStateElement());
+        return;
+      }
+
+      appState.entries.forEach((entry) => {
+        if (entry.kind === 'ai_question') {
+          els.chatHistoryContainer.appendChild(renderAiQuestionCard(entry));
+        } else if (entry.kind === 'user_correction') {
+          els.chatHistoryContainer.appendChild(renderUserCorrectionCard(entry));
+        }
+      });
+
+      if (scrollToBottom) {
+        requestAnimationFrame(() => {
+          els.chatHistoryContainer.scrollTop = els.chatHistoryContainer.scrollHeight;
+        });
+      }
+    }
+
+    /**
+     * Renders an AI English question card with [듣기] and [해설] buttons beside the English sentence.
+     * Clicking [해설] opens the Korean meaning below, and clicking [해설] again closes it.
+     */
+    function renderAiQuestionCard(entry) {
+      const wrapper = document.createElement('div');
+      wrapper.className = 'flex justify-start';
+
+      const card = document.createElement('article');
+      card.className =
+        'w-full sm:w-[86%] rounded-2xl rounded-tl-sm bg-indigo-50/80 border border-indigo-200/80 p-3.5 sm:p-4 space-y-2.5 shadow-2xs';
+
+      // English sentence + [듣기] and [해설] buttons right next to it
+      const sentenceRow = document.createElement('div');
+      sentenceRow.className = 'flex flex-wrap items-center justify-between gap-2';
+
+      const enText = document.createElement('p');
+      enText.className = 'text-sm sm:text-base font-semibold text-slate-900 flex-1 min-w-[180px]';
+      enText.textContent = entry.englishText;
+
+      const btnGroup = document.createElement('div');
+      btnGroup.className = 'flex items-center gap-1.5 shrink-0';
+
+      const listenBtn = document.createElement('button');
+      listenBtn.type = 'button';
+      listenBtn.className =
+        'px-2.5 py-1.5 rounded-xl bg-white hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-semibold transition cursor-pointer';
+      listenBtn.textContent = '🔊 듣기';
+      listenBtn.addEventListener('click', () => speakEnglish(entry.englishText));
+
+      const explainBtn = document.createElement('button');
+      explainBtn.type = 'button';
+      explainBtn.className = entry.ui.showExplanation
+        ? 'px-2.5 py-1.5 rounded-xl bg-indigo-600 text-white border border-indigo-600 text-xs font-semibold transition cursor-pointer'
+        : 'px-2.5 py-1.5 rounded-xl bg-white hover:bg-indigo-100 text-slate-700 border border-slate-300 text-xs font-semibold transition cursor-pointer';
+      explainBtn.textContent = entry.ui.showExplanation ? '해설 닫기' : '해설';
+      explainBtn.addEventListener('click', () => {
+        entry.ui.showExplanation = !entry.ui.showExplanation;
+        saveAppState();
+        renderAllEntries(false);
+      });
+
+      btnGroup.appendChild(listenBtn);
+      btnGroup.appendChild(explainBtn);
+
+      sentenceRow.appendChild(enText);
+      sentenceRow.appendChild(btnGroup);
+
+      card.appendChild(sentenceRow);
+
+      // Expandable Korean translation below when [해설] is active
+      if (entry.ui.showExplanation) {
+        const meaningBox = document.createElement('div');
+        meaningBox.className =
+          'panel-reveal rounded-xl bg-white border border-indigo-200 px-3 py-2 text-xs sm:text-sm text-slate-700';
+        meaningBox.innerHTML = `<span class="font-bold text-indigo-700 mr-1.5">[해석]</span>${escapeHtml(
+          entry.koreanMeaning || '해석 정보가 없습니다.'
+        )}`;
+        card.appendChild(meaningBox);
+      }
+
+      wrapper.appendChild(card);
+      return wrapper;
+    }
+
+    /**
+     * Renders a user input + corrected English sentence card aligned to the right like a chat bubble:
+     * - Next to corrected English: [듣기] and [해설] buttons (해설 opens translation below; clicking again closes)
+     * - Below corrected sentence: [설명] and [자연스럽게] buttons
+     *   * [설명] opens why/what was wrong and how it was corrected; clicking again closes
+     *   * [자연스럽게] opens natural native speaker expression + [듣기] button beside it; clicking again closes
+     */
+    function renderUserCorrectionCard(entry) {
+      const wrapper = document.createElement('div');
+      wrapper.className = 'flex justify-end';
+
+      const card = document.createElement('article');
+      card.className =
+        'w-full sm:w-[88%] rounded-2xl rounded-tr-sm bg-slate-50 border border-slate-200 p-3.5 sm:p-4 space-y-2.5 shadow-2xs';
+
+      // 1) Original user utterance
+      const originalText = document.createElement('p');
+      originalText.className = 'text-xs sm:text-sm text-slate-700 bg-white border border-slate-200/80 rounded-xl px-3 py-2';
+      originalText.textContent = entry.originalInput;
+
+      card.appendChild(originalText);
+
+      // 2) Corrected English Sentence + [듣기] & [해설] buttons beside it
+      const correctedSection = document.createElement('div');
+      correctedSection.className = 'rounded-xl bg-emerald-50/80 border border-emerald-200/80 p-3 space-y-2';
+
+      const correctedTop = document.createElement('div');
+      correctedTop.className = 'flex flex-wrap items-center justify-between gap-2';
+
+      const correctedLeft = document.createElement('div');
+      correctedLeft.className = 'flex-1 min-w-[180px]';
+      correctedLeft.innerHTML = `
+        <div class="text-sm sm:text-base font-bold text-slate-900">${escapeHtml(entry.correctedEn)}</div>
+      `;
+
+      const rightBtns = document.createElement('div');
+      rightBtns.className = 'flex items-center gap-1.5 shrink-0';
+
+      const listenCorrectedBtn = document.createElement('button');
+      listenCorrectedBtn.type = 'button';
+      listenCorrectedBtn.className =
+        'px-2.5 py-1.5 rounded-xl bg-white hover:bg-emerald-100 text-emerald-800 border border-emerald-300 text-xs font-semibold transition cursor-pointer';
+      listenCorrectedBtn.textContent = '🔊 듣기';
+      listenCorrectedBtn.addEventListener('click', () => speakEnglish(entry.correctedEn));
+
+      const meaningBtn = document.createElement('button');
+      meaningBtn.type = 'button';
+      meaningBtn.className = entry.ui.showTranslation
+        ? 'px-2.5 py-1.5 rounded-xl bg-emerald-600 text-white border border-emerald-600 text-xs font-semibold transition cursor-pointer'
+        : 'px-2.5 py-1.5 rounded-xl bg-white hover:bg-emerald-100 text-slate-700 border border-slate-300 text-xs font-semibold transition cursor-pointer';
+      meaningBtn.textContent = entry.ui.showTranslation ? '해설 닫기' : '해설';
+      meaningBtn.addEventListener('click', () => {
+        entry.ui.showTranslation = !entry.ui.showTranslation;
+        saveAppState();
+        renderAllEntries(false);
+      });
+
+      rightBtns.appendChild(listenCorrectedBtn);
+      rightBtns.appendChild(meaningBtn);
+
+      correctedTop.appendChild(correctedLeft);
+      correctedTop.appendChild(rightBtns);
+      correctedSection.appendChild(correctedTop);
+
+      // Expandable Korean translation below corrected English when [해설] is clicked
+      if (entry.ui.showTranslation) {
+        const translationPanel = document.createElement('div');
+        translationPanel.className =
+          'panel-reveal rounded-lg bg-white border border-emerald-200 px-3 py-2 text-xs sm:text-sm text-slate-700';
+        translationPanel.innerHTML = `<span class="font-bold text-emerald-700 mr-1.5">[해석]</span>${escapeHtml(
+          entry.correctedKo || '해석 정보가 없습니다.'
+        )}`;
+        correctedSection.appendChild(translationPanel);
+      }
+
+      card.appendChild(correctedSection);
+
+      // 3) Action buttons below corrected sentence: [설명] and [자연스럽게]
+      const subActionRow = document.createElement('div');
+      subActionRow.className = 'flex flex-wrap items-center gap-2';
+
+      const explanationBtn = document.createElement('button');
+      explanationBtn.type = 'button';
+      explanationBtn.className = entry.ui.showExplanation
+        ? 'px-3 py-1.5 rounded-xl bg-amber-600 text-white border border-amber-600 text-xs font-semibold transition cursor-pointer'
+        : 'px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-xs font-semibold transition cursor-pointer';
+      explanationBtn.textContent = entry.ui.showExplanation ? '설명 닫기' : '설명';
+      explanationBtn.addEventListener('click', () => {
+        entry.ui.showExplanation = !entry.ui.showExplanation;
+        saveAppState();
+        renderAllEntries(false);
+      });
+
+      const naturalBtn = document.createElement('button');
+      naturalBtn.type = 'button';
+      naturalBtn.className = entry.ui.showNative
+        ? 'px-3 py-1.5 rounded-xl bg-violet-600 text-white border border-violet-600 text-xs font-semibold transition cursor-pointer'
+        : 'px-3 py-1.5 rounded-xl bg-violet-50 hover:bg-violet-100 text-violet-900 border border-violet-200 text-xs font-semibold transition cursor-pointer';
+      naturalBtn.textContent = entry.ui.showNative ? '자연스럽게 닫기' : '자연스럽게';
+      naturalBtn.addEventListener('click', () => {
+        entry.ui.showNative = !entry.ui.showNative;
+        saveAppState();
+        renderAllEntries(false);
+      });
+
+      subActionRow.appendChild(explanationBtn);
+      subActionRow.appendChild(naturalBtn);
+      card.appendChild(subActionRow);
+
+      // Expandable [설명] panel (why/what was wrong & how it was corrected)
+      if (entry.ui.showExplanation) {
+        const expPanel = document.createElement('div');
+        expPanel.className =
+          'panel-reveal rounded-xl bg-amber-50/80 border border-amber-200 px-3.5 py-3 text-xs sm:text-sm text-slate-800 whitespace-pre-line leading-relaxed';
+        expPanel.innerHTML = `<div class="font-bold text-amber-800 mb-1">[문법 교정 설명: 무엇이 왜 틀렸고 어떻게 고쳤는지]</div>${escapeHtml(
+          entry.grammarExplanation || '상세 설명이 없습니다.'
+        )}`;
+        card.appendChild(expPanel);
+      }
+
+      // Expandable [자연스럽게] panel (actual native speaker expression + [듣기] button beside it)
+      if (entry.ui.showNative) {
+        const nativePanel = document.createElement('div');
+        nativePanel.className =
+          'panel-reveal rounded-xl bg-violet-50/80 border border-violet-200 px-3.5 py-3 space-y-1.5';
+
+        const nativeHeader = document.createElement('div');
+        nativeHeader.className = 'text-[11px] font-bold text-violet-800';
+        nativeHeader.textContent = '[원어민이 자주 쓰는 자연스러운 표현]';
+
+        const nativeSentenceRow = document.createElement('div');
+        nativeSentenceRow.className = 'flex flex-wrap items-center justify-between gap-2';
+
+        const nativeEnEl = document.createElement('p');
+        nativeEnEl.className = 'text-sm sm:text-base font-bold text-slate-900 flex-1 min-w-[160px]';
+        nativeEnEl.textContent = entry.nativeEn || entry.correctedEn;
+
+        const nativeListenBtn = document.createElement('button');
+        nativeListenBtn.type = 'button';
+        nativeListenBtn.className =
+          'px-2.5 py-1.5 rounded-xl bg-white hover:bg-violet-100 text-violet-800 border border-violet-300 text-xs font-semibold transition cursor-pointer shrink-0';
+        nativeListenBtn.textContent = '🔊 듣기';
+        nativeListenBtn.addEventListener('click', () =>
+          speakEnglish(entry.nativeEn || entry.correctedEn)
+        );
+
+        nativeSentenceRow.appendChild(nativeEnEl);
+        nativeSentenceRow.appendChild(nativeListenBtn);
+
+        const nativeKoEl = document.createElement('p');
+        nativeKoEl.className = 'text-xs sm:text-sm text-slate-700';
+        nativeKoEl.textContent = entry.nativeKo || '';
+
+        nativePanel.appendChild(nativeHeader);
+        nativePanel.appendChild(nativeSentenceRow);
+        if (nativeKoEl.textContent) {
+          nativePanel.appendChild(nativeKoEl);
+        }
+
+        card.appendChild(nativePanel);
+      }
+
+      wrapper.appendChild(card);
+      return wrapper;
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    /**
+     * ============================================================================
+     * Mode, Level & Reset Handlers
+     * ============================================================================
+     */
+    async function switchMode(newMode) {
+      if (appState.mode === newMode) return;
+      appState.mode = newMode;
+
+      // 단순 번역모드로 전환 시 이전 대화모드 대화 및 기록을 모두 삭제
+      if (newMode === 'translate') {
+        appState.entries = [];
+        appState.conversationHistory = [];
+      }
+
+      saveAppState();
+      renderAllEntries(true);
+
+      // 대화모드로 전환 시 기록이 없으면 첫 질문 생성
+      if (newMode === 'conversation' && appState.entries.length === 0 && apiKey) {
+        await generateInitialAiQuestion();
+      }
+    }
+
+    function switchLevel(newLevel) {
+      if (!LEVEL_PROFILES[newLevel]) return;
+      appState.level = newLevel;
+      saveAppState();
+      renderAllEntries(false);
+      showToast(`난이도가 [${LEVEL_PROFILES[newLevel].label}]로 변경되었습니다.`);
+    }
+
+    async function resetAllAppData() {
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+      if (isRecording && recognition) {
+        try {
+          recognition.stop();
+        } catch (e) {}
+      }
+      isRecording = false;
+      accumulatedTranscript = '';
+      interimTranscript = '';
+
+      const preservedMode = appState.mode;
+      const preservedLevel = appState.level;
+
+      appState = createInitialState();
+      appState.mode = preservedMode;
+      appState.level = preservedLevel;
+      saveAppState();
+
+      els.manualTextInput.value = '';
+      updateRecordingVisuals(false);
+      renderAllEntries(true);
+
+      showToast('대화 및 교정 기록이 초기화되었습니다.');
+
+      if (appState.mode === 'conversation' && apiKey) {
+        await generateInitialAiQuestion();
+      }
+    }
+
+    /**
+     * ============================================================================
+     * Event Bindings & Boot Sequence
+     * ============================================================================
+     */
+    function bindEvents() {
+      els.toastCloseBtn.addEventListener('click', () => {
+        els.toastBanner.classList.add('hidden');
+      });
+
+      // Mode & Level switches
+      els.modeConversationBtn.addEventListener('click', () => switchMode('conversation'));
+      els.modeTranslateBtn.addEventListener('click', () => switchMode('translate'));
+
+      els.levelLowBtn.addEventListener('click', () => switchLevel('low'));
+      els.levelMidBtn.addEventListener('click', () => switchLevel('mid'));
+      els.levelHighBtn.addEventListener('click', () => switchLevel('high'));
+
+      // API Modal
+      els.openApiModalBtn.addEventListener('click', openApiModal);
+      els.closeApiModalBtn.addEventListener('click', closeApiModal);
+      els.apiKeyModal.addEventListener('click', (e) => {
+        if (e.target === els.apiKeyModal) closeApiModal();
+      });
+
+      els.saveApiKeyBtn.addEventListener('click', async () => {
+        const val = els.apiKeyInput.value.trim();
+        if (!val) {
+          showToast('API 키를 입력해주세요.');
+          return;
+        }
+        saveApiKeyToStorage(val);
+        closeApiModal();
+        showToast('API 키가 저장되었습니다.');
+
+        if (appState.mode === 'conversation' && appState.entries.length === 0) {
+          await generateInitialAiQuestion();
+        }
+      });
+
+      els.clearApiKeyBtn.addEventListener('click', () => {
+        els.apiKeyInput.value = '';
+        saveApiKeyToStorage('');
+        showToast('API 키가 삭제되었습니다.');
+      });
+
+      // Reset Button (새로고침)
+      els.resetAppBtn.addEventListener('click', resetAllAppData);
+
+      // Push-to-talk button: hold down to record, release to transcribe automatically
+      els.recordHoldBtn.addEventListener('mousedown', (e) => {
+        if (e.button !== 0) return;
+        startRecording();
+      });
+      window.addEventListener('mouseup', () => {
+        if (isRecording) stopRecording();
+      });
+
+      els.recordHoldBtn.addEventListener(
+        'touchstart',
+        (e) => {
+          e.preventDefault();
+          startRecording();
+        },
+        { passive: false }
+      );
+      els.recordHoldBtn.addEventListener('touchend', (e) => {
+        e.preventDefault();
+        stopRecording();
+      });
+      els.recordHoldBtn.addEventListener('touchcancel', () => {
+        stopRecording();
+      });
+
+      // Keyboard spacebar push-to-talk when not typing in an input
+      els.recordHoldBtn.addEventListener('keydown', (e) => {
+        if (e.code === 'Space' && !e.repeat) {
+          e.preventDefault();
+          startRecording();
+        }
+      });
+      els.recordHoldBtn.addEventListener('keyup', (e) => {
+        if (e.code === 'Space') {
+          e.preventDefault();
+          stopRecording();
+        }
+      });
+
+      // Manual text fallback submission
+      els.manualTextForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const text = els.manualTextInput.value.trim();
+        if (!text) return;
+        els.manualTextInput.value = '';
+        handleUserUtterance(text);
+      });
+    }
+
+    window.addEventListener('DOMContentLoaded', async () => {
+      loadApiKeyFromStorage();
+      loadAppState();
+      initSpeechRecognition();
+      bindEvents();
+      renderAllEntries(true);
+
+      // Prompt for API key right at the start if not set yet
+      if (!apiKey) {
+        openApiModal();
+      } else if (appState.mode === 'conversation' && appState.entries.length === 0) {
+        await generateInitialAiQuestion();
+      }
     });
   </script>
 </body>
