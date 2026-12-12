@@ -724,7 +724,7 @@
 
       function closeAskAiModal() {
         if (appState.isRecording && activeRecordingTarget === 'ask') {
-          stopVoiceRecording(false);
+          stopVoiceRecording(false, false);
         }
         els.askAiModal.classList.add('hidden');
       }
@@ -1518,11 +1518,13 @@ Return JSON only: {"replyEn":"...","replyKo":"..."}`;
           showAlert('녹음 버튼을 벗어나 녹음이 취소되고 초기화되었습니다.', 'info');
         }
       }
-      // 녹음 종료 시 입력창에 모인 텍스트를 즉시 확정하고 AI 교정 또는 질문 요청
-      function completeVoiceAndRequestCorrection() {
+
+      // 녹음 종료 시 입력창에 모인 텍스트를 즉시 확정하고 AI 교정(메인 화면) 또는 입력창 유지(AI 질문 모드)
+      function completeVoiceAndRequestCorrection(targetSnapshot = activeRecordingTarget, shouldAutoSubmit = true) {
         clearSpeechTimers();
 
-        const targetInput = activeRecordingTarget === 'ask' ? els.askAiInput : els.textInput;
+        const isAskTarget = targetSnapshot === 'ask';
+        const targetInput = isAskTarget ? els.askAiInput : els.textInput;
         const finalText = (
           getCurrentTurnTranscript() ||
           appState.recognizedText ||
@@ -1538,15 +1540,16 @@ Return JSON only: {"replyEn":"...","replyKo":"..."}`;
 
         if (finalText) {
           targetInput.value = finalText;
-          if (activeRecordingTarget === 'ask') {
+          if (isAskTarget) {
+            // AI 질문 & 답변 모드에서는 자동 전송하지 않고 입력창에 텍스트만 유지
             targetInput.focus();
-          } else {
+          } else if (shouldAutoSubmit) {
             requestCorrection(finalText);
           }
           return;
         }
 
-        if (activeRecordingTarget !== 'ask') {
+        if (!isAskTarget && shouldAutoSubmit) {
           showAlert('음성이 인식되지 않았습니다. 버튼을 누르고 또박또박 말씀해 주세요.', 'info');
         }
       }
@@ -1692,9 +1695,12 @@ Return JSON only: {"replyEn":"...","replyKo":"..."}`;
         }
       }
 
-      // 손 떼기 즉시 빠른 마무리 후 교정 요청
-      function stopVoiceRecording(submitToAi = true) {
+      // 손 떼기 즉시 빠른 마무리 후 교정 요청 (AI 질문 모드에서는 자동 전송 금지)
+      function stopVoiceRecording(submitToAi = true, autoSendAfterStop = true) {
         if (!appState.isRecording) return;
+
+        const targetSnapshot = activeRecordingTarget;
+        const allowAutoSubmit = targetSnapshot === 'ask' ? false : Boolean(autoSendAfterStop);
 
         intentionalStop = true;
         userRequestedStop = true;
@@ -1721,7 +1727,7 @@ Return JSON only: {"replyEn":"...","replyKo":"..."}`;
         const waitMs = latestInterimText.trim() ? 60 : 15;
         finalizeTimerId = window.setTimeout(() => {
           finalizeTimerId = null;
-          completeVoiceAndRequestCorrection();
+          completeVoiceAndRequestCorrection(targetSnapshot, allowAutoSubmit);
         }, waitMs);
       }
 
@@ -1769,7 +1775,7 @@ Return JSON only: {"replyEn":"...","replyKo":"..."}`;
 
         els.sendAskAiBtn.addEventListener('click', () => {
           if (appState.isRecording && activeRecordingTarget === 'ask') {
-            stopVoiceRecording(true);
+            stopVoiceRecording(true, false);
             return;
           }
           sendAskAiQuestion();
@@ -1778,7 +1784,7 @@ Return JSON only: {"replyEn":"...","replyKo":"..."}`;
           if (e.key === 'Enter' && !e.shiftKey) {
             e.preventDefault();
             if (appState.isRecording && activeRecordingTarget === 'ask') {
-              stopVoiceRecording(true);
+              stopVoiceRecording(true, false);
               return;
             }
             sendAskAiQuestion();
@@ -1862,6 +1868,7 @@ Return JSON only: {"replyEn":"...","replyKo":"..."}`;
           let activePointerId = null;
           let pressInitiated = false;
           let touchHandledRecently = false;
+          const allowAutoSubmitOnRelease = targetName !== 'ask';
 
           const onPressDown = (e) => {
             if (touchHandledRecently && e && e.pointerType === 'touch') return;
@@ -1876,7 +1883,7 @@ Return JSON only: {"replyEn":"...","replyKo":"..."}`;
 
             if (appState.isRecording && activeRecordingTarget === targetName && isTapToggleMode) {
               pressInitiated = false;
-              stopVoiceRecording(true);
+              stopVoiceRecording(true, allowAutoSubmitOnRelease);
               return;
             }
 
@@ -1916,7 +1923,7 @@ Return JSON only: {"replyEn":"...","replyKo":"..."}`;
 
             const heldDuration = Date.now() - holdStartTimestamp;
             if (heldDuration >= 320) {
-              stopVoiceRecording(true);
+              stopVoiceRecording(true, allowAutoSubmitOnRelease);
             } else {
               isTapToggleMode = true;
               labelEl.textContent = '완료';
@@ -1944,7 +1951,7 @@ Return JSON only: {"replyEn":"...","replyKo":"..."}`;
 
             if (appState.isRecording && activeRecordingTarget === targetName && isTapToggleMode) {
               pressInitiated = false;
-              stopVoiceRecording(true);
+              stopVoiceRecording(true, allowAutoSubmitOnRelease);
               return;
             }
             if (!appState.isRecording) {
@@ -1980,7 +1987,7 @@ Return JSON only: {"replyEn":"...","replyKo":"..."}`;
 
             const heldDuration = Date.now() - holdStartTimestamp;
             if (heldDuration >= 320) {
-              stopVoiceRecording(true);
+              stopVoiceRecording(true, allowAutoSubmitOnRelease);
             } else {
               isTapToggleMode = true;
               labelEl.textContent = '완료';
