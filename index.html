@@ -1068,6 +1068,8 @@ Reply naturally in English and provide a Korean translation. Return ONLY JSON.`;
       let isMobileDevice = false;
       let cancelOnRelease = false;
       let isOutsideRecordBtn = false;
+      let mobileSharedMicStream = null;
+      let mobileMicStreamPromise = null;
 
       // 음성 피치(Hz) 및 모바일 오디오 폴백 상태 변수
       let currentPitchHz = 0;
@@ -1090,8 +1092,33 @@ Reply naturally in English and provide a Korean translation. Return ONLY JSON.`;
       // 브라우저가 SpeechRecognition.start()마다 마이크 권한을 재요청하지 않도록 오디오 스트림을 한 번 열고 유지
       async function ensurePersistentMicStream() {
         if (isMobileDevice) {
-          // 모바일 브라우저에서는 Web Speech API가 마이크를 독점할 수 있으므로 백그라운드 getUserMedia 스트림을 열지 않음
-          return null;
+          // 모바일에서도 한 번 허용받은 마이크 스트림을 재사용해 권한 재요청을 줄이고 fallback 녹음에 활용
+          if (mobileSharedMicStream && mobileSharedMicStream.getAudioTracks().some((t) => t.readyState === 'live')) {
+            return mobileSharedMicStream;
+          }
+          if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
+            return null;
+          }
+          if (mobileMicStreamPromise) {
+            return mobileMicStreamPromise;
+          }
+          mobileMicStreamPromise = navigator.mediaDevices
+            .getUserMedia({
+              audio: {
+                echoCancellation: true,
+                noiseSuppression: true,
+                autoGainControl: true
+              }
+            })
+            .then((stream) => {
+              mobileSharedMicStream = stream;
+              return stream;
+            })
+            .catch(() => null)
+            .finally(() => {
+              mobileMicStreamPromise = null;
+            });
+          return mobileMicStreamPromise;
         }
         if (persistentMicStream && persistentMicStream.getAudioTracks().some((t) => t.readyState === 'live')) {
           return persistentMicStream;
@@ -1322,7 +1349,7 @@ Reply naturally in English and provide a Korean translation. Return ONLY JSON.`;
         try {
           const rec = new SpeechRecognitionCtor();
           rec.lang = 'ko-KR';
-          rec.continuous = !isMobileDevice;
+          rec.continuous = true;
           rec.interimResults = true;
           rec.maxAlternatives = 1;
 
@@ -1331,7 +1358,7 @@ Reply naturally in English and provide a Korean translation. Return ONLY JSON.`;
             micSessionWarm = true;
             if (appState.isRecording) {
               els.waveBadge.textContent = '듣는중';
-              els.pitchLevelLabel.textContent = '♪ 듣는 중';
+              els.pitchLevelLabel.textContent = currentPitchHz > 0 ? `♪ ${currentPitchHz}Hz` : '♪ 듣는 중';
             }
           };
 
@@ -1357,6 +1384,7 @@ Reply naturally in English and provide a Korean translation. Return ONLY JSON.`;
 
             if (finalChunk) {
               committedFinalText = mergeTranscript(committedFinalText, finalChunk);
+              mobileFinalBuffer = mergeTranscript(mobileFinalBuffer, finalChunk);
               latestInterimText = '';
             } else {
               latestInterimText = interimChunk;
@@ -1446,10 +1474,10 @@ Reply naturally in English and provide a Korean translation. Return ONLY JSON.`;
               }
               try {
                 rec.lang = 'ko-KR';
-                rec.continuous = !isMobileDevice;
+                rec.continuous = true;
                 rec.start();
               } catch (_) {}
-            }, 180);
+            }, 140);
           };
 
           return rec;
@@ -1464,7 +1492,8 @@ Reply naturally in English and provide a Korean translation. Return ONLY JSON.`;
         pitchAnalyser = null;
         pitchTimeDomainData = null;
 
-        if (isMobileDevice && pitchMicStream) {
+        // 모바일 공유 마이크 스트림은 유지해 다음 녹음에서 권한을 다시 묻지 않도록 함
+        if (!isMobileDevice && pitchMicStream && pitchMicStream !== persistentMicStream) {
           pitchMicStream.getAudioTracks().forEach((track) => {
             try { track.stop(); } catch (_) {}
           });
@@ -1515,9 +1544,6 @@ Reply naturally in English and provide a Korean translation. Return ONLY JSON.`;
         if (!AudioCtx || !navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
           return;
         }
-        if (isMobileDevice) {
-          return;
-        }
 
         const attachStream = (stream) => {
           if (!stream || !appState.isRecording) return;
@@ -1541,13 +1567,11 @@ Reply naturally in English and provide a Korean translation. Return ONLY JSON.`;
           }
         };
 
-        if (persistentMicStream && persistentMicStream.getAudioTracks().some((t) => t.readyState === 'live')) {
-          attachStream(persistentMicStream);
-        } else {
-          navigator.mediaDevices
-            .getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } })
-            .then(attachStream)
-            .catch(() => {});
+        const cachedStream = isMobileDevice ? mobileSharedMicStream : persistentMicStream;
+        if (cachedStream && cachedStream.getAudioTracks().some((t) => t.readyState === 'live')) {
+          attachStream(cachedStream);
+        } else if (!isMobileDevice) {
+          ensurePersistentMicStream().then(attachStream);
         }
       }
 
@@ -1571,22 +1595,13 @@ Reply naturally in English and provide a Korean translation. Return ONLY JSON.`;
       // 모바일 환경에서 Web Speech API가 작동하지 않을 때를 대비한 오디오 캡처 시작
       async function startMobileAudioFallbackCapture() {
         if (!isMobileDevice || mobileFallbackMediaRecorder) return;
-        if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function' || typeof MediaRecorder === 'undefined') {
+        if (typeof MediaRecorder === 'undefined') {
           return;
         }
 
         try {
-          const stream = pitchMicStream || await navigator.mediaDevices.getUserMedia({
-            audio: {
-              echoCancellation: true,
-              noiseSuppression: true,
-              autoGainControl: true
-            }
-          });
-          if (!appState.isRecording) {
-            if (!pitchMicStream) {
-              stream.getAudioTracks().forEach((t) => { try { t.stop(); } catch (_) {} });
-            }
+          const stream = await ensurePersistentMicStream();
+          if (!stream || !appState.isRecording) {
             return;
           }
           pitchMicStream = stream;
@@ -1895,7 +1910,8 @@ Reply naturally in English and provide a Korean translation. Return ONLY JSON.`;
         }
         if (appState.isProcessing) return;
 
-        if (SpeechRecognitionCtor && !recognition) {
+        clearSpeechTimers();
+        if (!recognition && SpeechRecognitionCtor) {
           recognition = initSpeechRecognition();
         }
         if (SpeechRecognitionCtor && !recognition && !isMobileDevice) {
@@ -1903,7 +1919,6 @@ Reply naturally in English and provide a Korean translation. Return ONLY JSON.`;
           return;
         }
 
-        clearSpeechTimers();
         intentionalStop = false;
         userRequestedStop = false;
         pendingSubmitAfterStop = false;
@@ -1926,19 +1941,31 @@ Reply naturally in English and provide a Korean translation. Return ONLY JSON.`;
         if (recognition) {
           try {
             recognition.lang = 'ko-KR';
-            recognition.continuous = !isMobileDevice;
+            recognition.continuous = true;
+            recognition.interimResults = true;
             if (!isRecognizing) {
               recognition.start();
             }
-          } catch (_) {
-            // 이미 세션이 활성화된 상태면 기존 수신 스트림을 그대로 활용
+          } catch (err) {
+            if (!isMobileDevice) {
+              appState.isRecording = false;
+              setRecordingVisualState(false);
+              showAlert(`음성 인식을 시작하지 못했습니다: ${err && err.message ? err.message : '마이크 권한 및 HTTPS 연결을 확인해 주세요.'}`, 'error');
+              return;
+            }
           }
+        } else if (!SpeechRecognitionCtor) {
+          showAlert('이 브라우저는 Web Speech 음성 인식을 지원하지 않아 오디오 녹음 방식으로 전환합니다.', 'info');
         }
 
-        startAudioPitchAnalyzer();
         if (isMobileDevice) {
-          startMobileAudioFallbackCapture();
+          startMobileAudioFallbackCapture().then(() => {
+            if (appState.isRecording && mobileSharedMicStream) {
+              startAudioPitchAnalyzer();
+            }
+          });
         } else {
+          startAudioPitchAnalyzer();
           ensurePersistentMicStream();
         }
       }
@@ -1948,11 +1975,14 @@ Reply naturally in English and provide a Korean translation. Return ONLY JSON.`;
         if (!appState.isRecording) return;
 
         intentionalStop = true;
+        userRequestedStop = true;
         appState.isRecording = false;
         isTapToggleMode = false;
         clearSpeechTimers();
         setRecordingVisualState(false);
         setInterimPreview('', false);
+
+        // 단일 recognition 인스턴스를 끄지 않고 다음 녹음 시 권한 재요청 없이 바로 이어서 받도록 유지
 
         if (!submitToAi) {
           turnBaselineText = mergeTranscript(committedFinalText, latestInterimText).trim();
@@ -1962,11 +1992,7 @@ Reply naturally in English and provide a Korean translation. Return ONLY JSON.`;
           return;
         }
 
-        const waitMs = latestInterimText.trim() ? 80 : 0;
-        if (waitMs === 0) {
-          completeVoiceAndRequestCorrection();
-          return;
-        }
+        const waitMs = latestInterimText.trim() ? 160 : 80;
         finalizeTimerId = window.setTimeout(() => {
           finalizeTimerId = null;
           completeVoiceAndRequestCorrection();
@@ -2251,10 +2277,8 @@ Reply naturally in English and provide a Korean translation. Return ONLY JSON.`;
         isMobileDevice = detectMobileDevice();
         bindEvents();
 
-        // 페이지 로드 시 SpeechRecognition 인스턴스를 1회만 생성해 재사용
-        recognition = initSpeechRecognition();
-        if (!isMobileDevice && (await queryMicPermissionState()) === 'granted') {
-          await ensurePersistentMicStream();
+        if (!SpeechRecognitionCtor && !isMobileDevice) {
+          showAlert('현재 브라우저에서 Web Speech 음성 인식을 지원하지 않습니다. Chrome 또는 Edge를 사용해 주세요.', 'error');
         }
 
         try {
