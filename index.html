@@ -935,7 +935,7 @@
             systemInstruction: { parts: [{ text: systemPrompt }] },
             generationConfig: {
               temperature: 0.1,
-              maxOutputTokens: 384,
+              maxOutputTokens: 280,
               responseMimeType: 'application/json',
               responseSchema: {
                 type: 'OBJECT',
@@ -1616,7 +1616,7 @@ Reply naturally in English and provide a Korean translation. Return ONLY JSON.`;
               mobileFallbackChunks.push(ev.data);
             }
           };
-          recorder.start(200);
+          recorder.start(120);
         } catch (_) {
           mobileFallbackMediaRecorder = null;
         }
@@ -1637,7 +1637,7 @@ Reply naturally in English and provide a Korean translation. Return ONLY JSON.`;
             recorder.addEventListener('stop', finish, { once: true });
             try { recorder.requestData(); } catch (_) {}
             try { recorder.stop(); } catch (_) { finish(); }
-            setTimeout(finish, 250);
+            setTimeout(finish, 120);
           });
         }
 
@@ -1689,12 +1689,7 @@ Reply naturally in English and provide a Korean translation. Return ONLY JSON.`;
           const normalizedMime = (audioBlob.type || 'audio/mp4').split(';')[0].trim() || 'audio/mp4';
           const levelCfg = LEVEL_META[appState.level] || LEVEL_META.low;
           const systemPrompt = `Fast Korean-English tutor. Output ONLY JSON. ${levelCfg.instruction}`;
-          const prompt = `Listen to the speech in the audio (Korean, English, or mixed) and return JSON:
-1. "transcribed": exact transcribed speech ("" if no speech).
-2. "corrected": natural English sentence for the target level.
-3. "translation": Korean translation of "corrected".
-4. "explanation": brief Korean explanation of changes.
-5. "naturalExpressions": 2 short native alternatives [{"phrase","note"}].`;
+          const prompt = `Transcribe audio briefly ("transcribed") and return corrected English ("corrected"), Korean meaning ("translation"), brief Korean note ("explanation"), and 2 short alternatives ("naturalExpressions": [{"phrase","note"}]).`;
 
           const result = await callGemini({
             contents: [{
@@ -1706,7 +1701,7 @@ Reply naturally in English and provide a Korean translation. Return ONLY JSON.`;
             systemInstruction: { parts: [{ text: systemPrompt }] },
             generationConfig: {
               temperature: 0.1,
-              maxOutputTokens: 450,
+              maxOutputTokens: 320,
               responseMimeType: 'application/json',
               responseSchema: {
                 type: 'OBJECT',
@@ -1877,9 +1872,6 @@ Reply naturally in English and provide a Korean translation. Return ONLY JSON.`;
       // 음성 인식 완료 후 입력창 텍스트 확인 및 Gemini AI 번역·교정 호출
       async function completeVoiceAndRequestCorrection() {
         clearSpeechTimers();
-        const fallbackBlob = await stopMobileAudioFallbackCapture();
-        stopAudioPitchAnalyzer();
-
         const finalText = (getCurrentTurnTranscript() || appState.recognizedText || els.textInput.value || '').trim();
         const mergedAll = mergeTranscript(committedFinalText, latestInterimText).trim();
         committedFinalText = mergedAll;
@@ -1888,11 +1880,19 @@ Reply naturally in English and provide a Korean translation. Return ONLY JSON.`;
         turnBaselineText = mergedAll;
         appState.recognizedText = '';
 
+        // 실시간 SpeechRecognition으로 이미 텍스트를 확보한 경우 오디오 업로드를 생략하고 즉시 텍스트 교정만 호출
         if (finalText) {
+          mobileFallbackChunks = [];
+          mobileFallbackMediaRecorder = null;
+          mobileFallbackMimeType = '';
+          stopAudioPitchAnalyzer();
           els.textInput.value = finalText;
           requestCorrection(finalText);
           return;
         }
+
+        const fallbackBlob = await stopMobileAudioFallbackCapture();
+        stopAudioPitchAnalyzer();
 
         if (fallbackBlob && fallbackBlob.size > 200) {
           await transcribeAndCorrectMobileAudio(fallbackBlob);
@@ -1959,11 +1959,16 @@ Reply naturally in English and provide a Korean translation. Return ONLY JSON.`;
         }
 
         if (isMobileDevice) {
-          startMobileAudioFallbackCapture().then(() => {
-            if (appState.isRecording && mobileSharedMicStream) {
-              startAudioPitchAnalyzer();
-            }
-          });
+          // SpeechRecognition이 정상 작동할 때를 위해 오디오 폴백은 450ms 뒤 지연 시작해 불필요한 인코더 부하를 줄임
+          restartTimerId = window.setTimeout(() => {
+            restartTimerId = null;
+            if (!appState.isRecording || getCurrentTurnTranscript()) return;
+            startMobileAudioFallbackCapture().then(() => {
+              if (appState.isRecording && mobileSharedMicStream) {
+                startAudioPitchAnalyzer();
+              }
+            });
+          }, 450);
         } else {
           startAudioPitchAnalyzer();
           ensurePersistentMicStream();
@@ -1992,7 +1997,8 @@ Reply naturally in English and provide a Korean translation. Return ONLY JSON.`;
           return;
         }
 
-        const waitMs = latestInterimText.trim() ? 160 : 80;
+        const hasRecognizedText = Boolean((getCurrentTurnTranscript() || appState.recognizedText || els.textInput.value || '').trim());
+        const waitMs = hasRecognizedText ? 40 : (latestInterimText.trim() ? 90 : 60);
         finalizeTimerId = window.setTimeout(() => {
           finalizeTimerId = null;
           completeVoiceAndRequestCorrection();
