@@ -888,16 +888,23 @@
 
         const levelCfg = LEVEL_META[appState.level] || LEVEL_META.low;
         const prompt = `${levelCfg.instruction}
-Translate/correct Korean/English/mixed input "${clean}" into natural English.
+You are a Korean-English speaking tutor.
+Translate/correct the user's Korean, English, or mixed input "${clean}" into natural English for the target level.
+IMPORTANT RULES FOR LANGUAGE:
+- "corrected": natural English sentence ONLY.
+- "translation": natural KOREAN translation of "corrected" ONLY (NEVER write "translation" in English).
+- "explanation": concise KOREAN explanation of what changed and why.
+- "naturalExpressions": up to 2 natural English alternatives with KOREAN notes ("note").
+
 Return compact JSON only:
-{"corrected":"...","translation":"...","explanation":"...","naturalExpressions":[{"phrase":"...","note":"..."}]}`;
+{"corrected":"...","translation":"한국어 해석","explanation":"한국어 해설","naturalExpressions":[{"phrase":"...","note":"한국어 설명"}]}`;
 
         try {
           const result = await callGemini({
             contents: [{ parts: [{ text: prompt }] }],
             generationConfig: {
               temperature: 0.1,
-              maxOutputTokens: 280,
+              maxOutputTokens: 320,
               responseMimeType: 'application/json',
               responseSchema: {
                 type: 'OBJECT',
@@ -927,12 +934,36 @@ Return compact JSON only:
 
           const cleanJson = rawJson.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
           const parsed = JSON.parse(cleanJson);
+          let koTranslation = String(parsed.translation || '').trim();
+          const correctedEn = String(parsed.corrected || clean).trim();
+
+          // 만약 해석 필드에 한국어가 없고 영어 문장만 들어온 경우 한국어 번역으로 보완
+          if (koTranslation && !/[ㄱ-ㅎ|ㅏ-ㅣ|가-힣]/.test(koTranslation)) {
+            try {
+              const koFixRes = await callGemini({
+                contents: [{
+                  parts: [{
+                    text: `Translate this English sentence into natural Korean only. Do not output English:\n"${correctedEn}"`
+                  }]
+                }],
+                generationConfig: {
+                  temperature: 0.1,
+                  maxOutputTokens: 120
+                }
+              });
+              const fixedKo = (koFixRes?.candidates?.[0]?.content?.parts?.[0]?.text || '').trim();
+              if (/[ㄱ-ㅎ|ㅏ-ㅣ|가-힣]/.test(fixedKo)) {
+                koTranslation = fixedKo;
+              }
+            } catch (_) {}
+          }
+
           const record = {
             id: String(Date.now()) + '_' + Math.random().toString(36).slice(2, 6),
             level: appState.level,
             original: clean,
-            corrected: parsed.corrected || clean,
-            translation: parsed.translation || '',
+            corrected: correctedEn,
+            translation: koTranslation,
             explanation: parsed.explanation || '',
             naturalExpressions: Array.isArray(parsed.naturalExpressions) ? parsed.naturalExpressions.slice(0, 2) : []
           };
@@ -1018,7 +1049,6 @@ Return JSON only: {"replyEn":"...","replyKo":"..."}`;
       let committedFinalText = '';
       let latestInterimText = '';
       let turnBaselineText = '';
-      let lastObservedSessionText = '';
       let holdStartTimestamp = 0;
       let isTapToggleMode = false;
       let cancelOnRelease = false;
@@ -1029,8 +1059,7 @@ Return JSON only: {"replyEn":"...","replyKo":"..."}`;
         const b = (additionText || '').trim();
         if (!a) return b;
         if (!b) return a;
-        if (a === b || a.endsWith(b)) return a;
-        if (b.startsWith(a)) return b;
+        if (a.endsWith(b)) return a;
         return `${a} ${b}`.trim();
       }
 
@@ -1040,7 +1069,7 @@ Return JSON only: {"replyEn":"...","replyKo":"..."}`;
         let finalJoined = '';
         let interimJoined = '';
 
-        for (let i = 0; i < event.results.length; i += 1) {
+        for (let i = event.resultIndex; i < event.results.length; i += 1) {
           const res = event.results[i];
           const text = res && res[0] && res[0].transcript ? res[0].transcript.trim() : '';
           if (!text) continue;
@@ -1062,17 +1091,8 @@ Return JSON only: {"replyEn":"...","replyKo":"..."}`;
         if (!combined) return '';
 
         // 이전 턴에서 이미 누적된 문장이 앞에 붙어 있으면 잘라냄
-        if (turnBaselineText) {
-          if (combined === turnBaselineText) return '';
-          if (combined.startsWith(turnBaselineText)) {
-            return combined.slice(turnBaselineText.length).trim();
-          }
-          // 중간에 공백이나 구두점 차이로 정확히 startsWith가 안 맞을 경우 이전 문장 뒤 부분만 추출
-          const escapedBase = turnBaselineText.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-          const stripped = combined.replace(new RegExp(`^${escapedBase}[\\s,.:!?]*`), '').trim();
-          if (stripped !== combined) {
-            return stripped;
-          }
+        if (turnBaselineText && combined.startsWith(turnBaselineText)) {
+          return combined.slice(turnBaselineText.length).trim();
         }
         return combined;
       }
@@ -1083,7 +1103,6 @@ Return JSON only: {"replyEn":"...","replyKo":"..."}`;
         appState.recognizedText = turnText;
         if (appState.isRecording) {
           els.textInput.value = turnText;
-          // 입력창 끝으로 스크롤해 긴 문장도 모바일에서 보이도록 유지
           try {
             els.textInput.scrollLeft = els.textInput.scrollWidth;
           } catch (_) {}
@@ -1373,23 +1392,145 @@ Return JSON only: {"replyEn":"...","replyKo":"..."}`;
         clearSpeechTimers();
         appState.isRecording = false;
         intentionalStop = true;
+        userRequestedStop = true;
         isTapToggleMode = false;
         cancelOnRelease = false;
         isOutsideRecordBtn = false;
 
-        // 취소 시 현재까지 쌓인 세션 텍스트를 기준선으로 잠가 다음 녹음에 섞이지 않게 함
-        const allSoFar = mergeTranscript(committedFinalText, latestInterimText).trim();
-        if (allSoFar) {
-          turnBaselineText = allSoFar;
-        }
+        turnBaselineText = mergeTranscript(committedFinalText, latestInterimText).trim();
         latestInterimText = '';
-        lastObservedSessionText = allSoFar;
         appState.recognizedText = '';
         els.textInput.value = '';
+
+        if (recognition && isRecognizing) {
+          try { recognition.stop(); } catch (_) {}
+        }
 
         setRecordingVisualState(false);
         setInterimPreview('', false);
         showAlert('녹음 버튼을 벗어나 녹음이 취소되고 초기화되었습니다.', 'info');
+      }
+
+      // 단일 SpeechRecognition 인스턴스 생성 (페이지 당 1회 생성해 모바일 권한 중복 팝업 방지)
+      function initSpeechRecognition() {
+        if (!SpeechRecognitionCtor) return null;
+
+        try {
+          const rec = new SpeechRecognitionCtor();
+          rec.lang = 'ko-KR';
+          rec.continuous = true;
+          rec.interimResults = true;
+          rec.maxAlternatives = 1;
+
+          rec.onstart = function () {
+            isRecognizing = true;
+            if (appState.isRecording && !isOutsideRecordBtn) {
+              const live = getCurrentTurnTranscript();
+              els.waveBadge.textContent = live ? '인식중' : '듣는중';
+              els.pitchLevelLabel.textContent = live ? `♪ ${live}` : '♪ 듣는 중';
+            }
+          };
+
+          rec.onspeechstart = function () {
+            speechActivityPulse = 1;
+          };
+
+          rec.onresult = function (event) {
+            if (!appState.isRecording) return;
+
+            speechActivityPulse = 1;
+            const extracted = extractSessionTranscript(event);
+
+            if (extracted.finalText) {
+              committedFinalText = mergeTranscript(committedFinalText, extracted.finalText);
+              latestInterimText = '';
+            } else {
+              latestInterimText = extracted.interimText;
+            }
+
+            syncTranscriptToInput();
+          };
+
+          rec.onerror = function (event) {
+            const errorCode = event && event.error ? event.error : 'unknown';
+
+            if (errorCode === 'aborted') {
+              isRecognizing = false;
+              return;
+            }
+
+            if (errorCode === 'no-speech') {
+              if (appState.isRecording && !getCurrentTurnTranscript()) {
+                els.pitchLevelLabel.textContent = '♪ 듣는 중';
+              }
+              return;
+            }
+
+            if (errorCode === 'not-allowed' || errorCode === 'service-not-allowed') {
+              appState.isRecording = false;
+              intentionalStop = true;
+              userRequestedStop = true;
+              isTapToggleMode = false;
+              clearSpeechTimers();
+              setRecordingVisualState(false);
+              showAlert(
+                '마이크 권한이 거부되었거나 차단되었습니다. 브라우저 주소창 왼쪽의 권한 설정에서 마이크를 허용해 주세요.',
+                'error'
+              );
+              return;
+            }
+
+            if (errorCode === 'audio-capture') {
+              appState.isRecording = false;
+              intentionalStop = true;
+              userRequestedStop = true;
+              isTapToggleMode = false;
+              clearSpeechTimers();
+              setRecordingVisualState(false);
+              showAlert(
+                '사용 가능한 마이크 장치를 찾을 수 없습니다. 마이크 연결 및 시스템 설정을 확인해 주세요.',
+                'error'
+              );
+              return;
+            }
+
+            if (errorCode === 'network') {
+              showAlert(
+                '음성 인식 네트워크가 불안정합니다. 말한 뒤 잠시 후 다시 시도해 주세요.',
+                'info'
+              );
+              return;
+            }
+
+            showAlert(`음성 인식 중 오류가 발생했습니다 (${errorCode}).`, 'info');
+          };
+
+          rec.onend = function () {
+            isRecognizing = false;
+            if (!appState.isRecording || intentionalStop || userRequestedStop) {
+              return;
+            }
+            if (restartTimerId !== null) {
+              clearTimeout(restartTimerId);
+            }
+            restartTimerId = window.setTimeout(() => {
+              restartTimerId = null;
+              if (!appState.isRecording || intentionalStop || userRequestedStop || isRecognizing) {
+                return;
+              }
+              try {
+                rec.lang = 'ko-KR';
+                rec.continuous = true;
+                rec.interimResults = true;
+                rec.start();
+              } catch (_) {}
+            }, 140);
+          };
+
+          return rec;
+        } catch (_) {
+          return null;
+        }
       }
 
       // 녹음 종료 시 입력창에 모인 텍스트를 즉시 확정하고 AI 교정 요청
@@ -1403,12 +1544,10 @@ Return JSON only: {"replyEn":"...","replyKo":"..."}`;
           ''
         ).trim();
 
-        // 방금 끝난 턴까지의 전체 세션 텍스트를 다음 녹음의 기준선(turnBaselineText)으로 저장
         const mergedAll = mergeTranscript(committedFinalText, latestInterimText).trim();
         committedFinalText = mergedAll;
         latestInterimText = '';
         turnBaselineText = mergedAll;
-        lastObservedSessionText = mergedAll;
         appState.recognizedText = '';
 
         if (finalText) {
@@ -1444,13 +1583,8 @@ Return JSON only: {"replyEn":"...","replyKo":"..."}`;
         appState.isRecording = true;
         holdStartTimestamp = Date.now();
 
-        // 새 녹음 시작 전 이전 턴의 텍스트를 기준선으로 고정하고 새 발화만 받도록 초기화
-        const previousTotal = mergeTranscript(committedFinalText, latestInterimText).trim();
-        if (previousTotal) {
-          turnBaselineText = previousTotal;
-        }
+        turnBaselineText = mergeTranscript(committedFinalText, latestInterimText).trim();
         latestInterimText = '';
-        lastObservedSessionText = '';
         appState.recognizedText = '';
         els.textInput.value = '';
 
@@ -1475,7 +1609,7 @@ Return JSON only: {"replyEn":"...","replyKo":"..."}`;
         }
       }
 
-      // 손 떼기 즉시 빠른 마무리 후 교정 요청 (체감 대기 시간 단축)
+      // 손 떼기 즉시 빠른 마무리 후 교정 요청
       function stopVoiceRecording(submitToAi = true) {
         if (!appState.isRecording) return;
 
@@ -1487,16 +1621,20 @@ Return JSON only: {"replyEn":"...","replyKo":"..."}`;
         setRecordingVisualState(false);
         setInterimPreview('', false);
 
+        if (recognition && isRecognizing) {
+          try {
+            recognition.stop();
+          } catch (_) {}
+        }
+
         if (!submitToAi) {
           const mergedAll = mergeTranscript(committedFinalText, latestInterimText).trim();
           turnBaselineText = mergedAll;
-          lastObservedSessionText = mergedAll;
           latestInterimText = '';
           appState.recognizedText = '';
           return;
         }
 
-        // 중간 텍스트가 있으면 60ms, 없으면 즉시(15ms) 마무리해 교정 출발 속도 단축
         const waitMs = latestInterimText.trim() ? 60 : 15;
         finalizeTimerId = window.setTimeout(() => {
           finalizeTimerId = null;
@@ -1521,7 +1659,6 @@ Return JSON only: {"replyEn":"...","replyKo":"..."}`;
         committedFinalText = '';
         latestInterimText = '';
         turnBaselineText = '';
-        lastObservedSessionText = '';
         appState.recognizedText = '';
         els.textInput.value = '';
         hideAlert();
