@@ -1059,13 +1059,28 @@ Reply naturally in English and provide a Korean translation. Return ONLY JSON.`;
       let latestInterimText = '';
       let turnBaselineText = '';
       let micSessionWarm = false;
+      let userRequestedStop = false;
       let holdStartTimestamp = 0;
       let isTapToggleMode = false;
+      let mobileFinalBuffer = '';
       let persistentMicStream = null;
       let micWarmupPromise = null;
+      let isMobileDevice = false;
+      let cancelOnRelease = false;
+      let isOutsideRecordBtn = false;
+
+      function detectMobileDevice() {
+        const ua = navigator.userAgent || '';
+        return /Android|iPhone|iPad|iPod|Mobile|SamsungBrowser/i.test(ua) ||
+          (navigator.maxTouchPoints && navigator.maxTouchPoints > 1);
+      }
 
       // 브라우저가 SpeechRecognition.start()마다 마이크 권한을 재요청하지 않도록 오디오 스트림을 한 번 열고 유지
       async function ensurePersistentMicStream() {
+        if (isMobileDevice) {
+          // 모바일 브라우저에서는 Web Speech API가 마이크를 독점할 수 있으므로 백그라운드 getUserMedia 스트림을 열지 않음
+          return null;
+        }
         if (persistentMicStream && persistentMicStream.getAudioTracks().some((t) => t.readyState === 'live')) {
           return persistentMicStream;
         }
@@ -1188,7 +1203,8 @@ Reply naturally in English and provide a Korean translation. Return ONLY JSON.`;
       }
 
       function getCurrentTurnTranscript() {
-        const merged = mergeTranscript(committedFinalText, latestInterimText).trim();
+        const mergedBase = mergeTranscript(committedFinalText, mobileFinalBuffer).trim();
+        const merged = mergeTranscript(mergedBase, latestInterimText).trim();
         if (!merged) return '';
         if (turnBaselineText && merged.startsWith(turnBaselineText)) {
           return merged.slice(turnBaselineText.length).trim();
@@ -1222,16 +1238,69 @@ Reply naturally in English and provide a Korean translation. Return ONLY JSON.`;
           els.waveWrapper.classList.add('flex');
           els.holdRecordBtn.classList.add('recording-glow', 'bg-rose-700');
           els.recordBtnLabel.textContent = '녹음중';
-          els.textInput.placeholder = '듣고 있어요... 말씀해 주세요';
+          els.textInput.placeholder = '듣고 있어요... (버튼 밖으로 떼면 취소)';
           startWaveAnimation();
         } else {
           els.waveWrapper.classList.add('hidden');
           els.waveWrapper.classList.remove('flex');
-          els.holdRecordBtn.classList.remove('recording-glow', 'bg-rose-700');
+          els.holdRecordBtn.classList.remove('recording-glow', 'bg-rose-700', 'bg-amber-600');
           els.recordBtnLabel.textContent = '녹음';
           els.textInput.placeholder = '말하거나 입력 (한/영/혼합)';
           stopWaveAnimation();
         }
+      }
+
+      function updateOutsideButtonVisual(outside) {
+        isOutsideRecordBtn = Boolean(outside);
+        cancelOnRelease = isOutsideRecordBtn;
+        if (!appState.isRecording) return;
+
+        if (isOutsideRecordBtn) {
+          els.holdRecordBtn.classList.remove('bg-rose-700');
+          els.holdRecordBtn.classList.add('bg-amber-600');
+          els.recordBtnLabel.textContent = '취소';
+          els.waveBadge.textContent = '취소대기';
+          els.pitchLevelLabel.textContent = '손을 떼면 취소됨';
+        } else {
+          els.holdRecordBtn.classList.remove('bg-amber-600');
+          els.holdRecordBtn.classList.add('bg-rose-700');
+          els.recordBtnLabel.textContent = '녹음중';
+          els.waveBadge.textContent = '듣는중';
+          els.pitchLevelLabel.textContent = '♪ 듣는 중';
+        }
+      }
+
+      function isPointInsideRecordButton(clientX, clientY) {
+        if (typeof clientX !== 'number' || typeof clientY !== 'number' || !els.holdRecordBtn) {
+          return true;
+        }
+        const rect = els.holdRecordBtn.getBoundingClientRect();
+        const pad = 12;
+        return (
+          clientX >= rect.left - pad &&
+          clientX <= rect.right + pad &&
+          clientY >= rect.top - pad &&
+          clientY <= rect.bottom + pad
+        );
+      }
+
+      function cancelVoiceRecordingAndReset() {
+        clearSpeechTimers();
+        appState.isRecording = false;
+        intentionalStop = true;
+        isTapToggleMode = false;
+        cancelOnRelease = false;
+        isOutsideRecordBtn = false;
+
+        turnBaselineText = mergeTranscript(committedFinalText, latestInterimText).trim();
+        mobileFinalBuffer = '';
+        latestInterimText = '';
+        appState.recognizedText = '';
+        els.textInput.value = '';
+
+        setRecordingVisualState(false);
+        setInterimPreview('', false);
+        showAlert('녹음 버튼을 벗어나 녹음이 취소되고 초기화되었습니다.', 'info');
       }
 
       // 단일 SpeechRecognition 인스턴스 생성 (페이지 로드 시 1회만 호출)
@@ -1241,7 +1310,7 @@ Reply naturally in English and provide a Korean translation. Return ONLY JSON.`;
         try {
           const rec = new SpeechRecognitionCtor();
           rec.lang = 'ko-KR';
-          rec.continuous = true;
+          rec.continuous = !isMobileDevice;
           rec.interimResults = true;
           rec.maxAlternatives = 1;
 
@@ -1289,6 +1358,7 @@ Reply naturally in English and provide a Korean translation. Return ONLY JSON.`;
 
             // 'aborted'는 의도적인 중지나 재시작 과정에서 흔히 발생하므로 별도 오류로 과민 반응하지 않음
             if (errorCode === 'aborted') {
+              isRecognizing = false;
               return;
             }
 
@@ -1304,6 +1374,7 @@ Reply naturally in English and provide a Korean translation. Return ONLY JSON.`;
               micSessionWarm = false;
               appState.isRecording = false;
               intentionalStop = true;
+              userRequestedStop = true;
               pendingSubmitAfterStop = false;
               isTapToggleMode = false;
               clearSpeechTimers();
@@ -1319,6 +1390,7 @@ Reply naturally in English and provide a Korean translation. Return ONLY JSON.`;
               micSessionWarm = false;
               appState.isRecording = false;
               intentionalStop = true;
+              userRequestedStop = true;
               pendingSubmitAfterStop = false;
               isTapToggleMode = false;
               clearSpeechTimers();
@@ -1353,20 +1425,21 @@ Reply naturally in English and provide a Korean translation. Return ONLY JSON.`;
               updateLiveTranscriptInput();
             }
 
-            // 녹음 중이거나 마이크 세션이 활성화된 상태면 세션을 끊지 않고 백그라운드에서 유지해 다음 녹음 시 권한 재요청 방지
-            if ((appState.isRecording && !intentionalStop) || micSessionWarm) {
+            // 녹음 중이거나 사용자가 명시적으로 멈추지 않은 warm 세션 상태면 세션을 유지해 다음 녹음 시 권한 재요청 방지
+            if ((appState.isRecording && !intentionalStop) || (!userRequestedStop && micSessionWarm)) {
               clearSpeechTimers();
               restartTimerId = window.setTimeout(() => {
                 restartTimerId = null;
                 if (isRecognizing || !recognition) return;
-                if (!(appState.isRecording && !intentionalStop) && !micSessionWarm) return;
+                if (!(appState.isRecording && !intentionalStop) && (userRequestedStop || !micSessionWarm)) return;
                 try {
                   recognition.lang = 'ko-KR';
+                  recognition.continuous = true;
                   recognition.start();
                 } catch (_) {
                   // 이미 시작 중이면 무시
                 }
-              }, 80);
+              }, isMobileDevice ? 140 : 80);
             }
           };
 
@@ -1384,6 +1457,7 @@ Reply naturally in English and provide a Korean translation. Return ONLY JSON.`;
         const finalText = (getCurrentTurnTranscript() || appState.recognizedText || els.textInput.value || '').trim();
         const mergedAll = mergeTranscript(committedFinalText, latestInterimText).trim();
         committedFinalText = mergedAll;
+        mobileFinalBuffer = '';
         latestInterimText = '';
         turnBaselineText = mergedAll;
         appState.recognizedText = '';
@@ -1397,8 +1471,8 @@ Reply naturally in English and provide a Korean translation. Return ONLY JSON.`;
         requestCorrection(finalText);
       }
 
-      // 녹음 시작
-      async function startVoiceRecording(tapMode = false) {
+      // 녹음 시작 (사용자 터치/클릭 이벤트 직후 동기적으로 recognition.start() 호출)
+      function startVoiceRecording(tapMode = false) {
         if (!SpeechRecognitionCtor) {
           showAlert('이 브라우저는 음성 인식을 지원하지 않습니다. Chrome 또는 Edge 브라우저를 사용해 주세요.', 'error');
           return;
@@ -1415,12 +1489,17 @@ Reply naturally in English and provide a Korean translation. Return ONLY JSON.`;
 
         clearSpeechTimers();
         intentionalStop = false;
+        userRequestedStop = false;
         pendingSubmitAfterStop = false;
         isTapToggleMode = false;
+        cancelOnRelease = false;
+        isOutsideRecordBtn = false;
         appState.isRecording = true;
         holdStartTimestamp = Date.now();
 
-        turnBaselineText = mergeTranscript(committedFinalText, latestInterimText).trim();
+        mobileFinalBuffer = '';
+        latestInterimText = '';
+        turnBaselineText = committedFinalText.trim();
         appState.recognizedText = '';
         els.textInput.value = '';
 
@@ -1428,24 +1507,21 @@ Reply naturally in English and provide a Korean translation. Return ONLY JSON.`;
         setRecordingVisualState(true);
         setInterimPreview('말씀을 듣고 있습니다...', true);
 
-        const permState = await queryMicPermissionState();
-        if (permState === 'granted' || micSessionWarm || persistentMicStream) {
-          await ensurePersistentMicStream();
-        } else {
-          await ensurePersistentMicStream();
+        try {
+          recognition.lang = 'ko-KR';
+          recognition.continuous = true;
+          if (!isRecognizing) {
+            recognition.start();
+          }
+        } catch (_) {
+          // 이미 세션이 활성화된 상태면 기존 수신 스트림을 그대로 활용
         }
 
-        if (!isRecognizing) {
-          try {
-            recognition.lang = 'ko-KR';
-            recognition.start();
-          } catch (_) {
-            // 이미 활성 세션이 열려 있는 경우 그대로 이어서 수신
-          }
+        if (!isMobileDevice) {
+          ensurePersistentMicStream();
         }
       }
 
-      // 녹음 중지 및 AI 교정 요청 (recognition.stop()으로 마이크 세션을 닫지 않고 즉시 확정해 권한 재요청/지연 방지)
       // 녹음 중지 및 AI 교정 요청
       function stopVoiceRecording(submitToAi = true) {
         if (!appState.isRecording) return;
@@ -1459,6 +1535,7 @@ Reply naturally in English and provide a Korean translation. Return ONLY JSON.`;
 
         if (!submitToAi) {
           turnBaselineText = mergeTranscript(committedFinalText, latestInterimText).trim();
+          mobileFinalBuffer = '';
           latestInterimText = '';
           appState.recognizedText = '';
           return;
@@ -1478,6 +1555,8 @@ Reply naturally in English and provide a Korean translation. Return ONLY JSON.`;
       // 화면 및 기록 초기화
       function resetAppScreen() {
         intentionalStop = true;
+        userRequestedStop = true;
+        micSessionWarm = false;
         appState.isRecording = false;
         appState.isProcessing = false;
         pendingSubmitAfterStop = false;
@@ -1492,6 +1571,7 @@ Reply naturally in English and provide a Korean translation. Return ONLY JSON.`;
 
         setRecordingVisualState(false);
         committedFinalText = '';
+        mobileFinalBuffer = '';
         latestInterimText = '';
         appState.recognizedText = '';
         els.textInput.value = '';
@@ -1594,8 +1674,10 @@ Reply naturally in English and provide a Korean translation. Return ONLY JSON.`;
         // - 350ms 미만으로 짧게 탭하면(Tap): 녹음 상태 유지 -> 다시 탭하거나 '교정' 버튼을 누르면 종료 및 전송
         let activePointerId = null;
         let pressInitiated = false;
+        let touchHandledRecently = false;
 
         const onRecordPressDown = (e) => {
+          if (touchHandledRecently && e && e.pointerType === 'touch') return;
           if (e && e.button !== undefined && e.button !== 0 && e.pointerType === 'mouse') return;
           if (e && typeof e.preventDefault === 'function' && e.cancelable) {
             e.preventDefault();
@@ -1603,9 +1685,6 @@ Reply naturally in English and provide a Korean translation. Return ONLY JSON.`;
 
           if (e && e.pointerId !== undefined) {
             activePointerId = e.pointerId;
-            try {
-              els.holdRecordBtn.setPointerCapture(e.pointerId);
-            } catch (_) {}
           }
 
           // 이미 탭 토글 모드로 녹음 중이라면 두 번째 터치/클릭에서 종료 및 AI 전송
@@ -1618,24 +1697,36 @@ Reply naturally in English and provide a Korean translation. Return ONLY JSON.`;
           if (!appState.isRecording) {
             pressInitiated = true;
             startVoiceRecording(false);
+            updateOutsideButtonVisual(false);
           }
         };
 
-        const onRecordPressUp = (e) => {
+        const onRecordPressMove = (e) => {
+          if (!pressInitiated || !appState.isRecording) return;
           if (e && e.pointerId !== undefined && activePointerId !== null && e.pointerId !== activePointerId) {
             return;
           }
-          if (e && e.pointerId !== undefined && activePointerId === e.pointerId) {
-            try {
-              if (els.holdRecordBtn.hasPointerCapture(e.pointerId)) {
-                els.holdRecordBtn.releasePointerCapture(e.pointerId);
-              }
-            } catch (_) {}
+          const inside = isPointInsideRecordButton(e.clientX, e.clientY);
+          updateOutsideButtonVisual(!inside);
+        };
+
+        const onRecordPressUp = (e) => {
+          if (touchHandledRecently && e && e.pointerType === 'touch') return;
+          if (e && e.pointerId !== undefined && activePointerId !== null && e.pointerId !== activePointerId) {
+            return;
+          }
+          if (e && e.pointerId !== undefined) {
             activePointerId = null;
           }
 
           if (!pressInitiated || !appState.isRecording) return;
           pressInitiated = false;
+
+          const shouldCancel = cancelOnRelease || (e && !isPointInsideRecordButton(e.clientX, e.clientY));
+          if (shouldCancel) {
+            cancelVoiceRecordingAndReset();
+            return;
+          }
 
           const heldDuration = Date.now() - holdStartTimestamp;
           if (heldDuration >= 350) {
@@ -1650,15 +1741,76 @@ Reply naturally in English and provide a Korean translation. Return ONLY JSON.`;
         };
 
         els.holdRecordBtn.addEventListener('pointerdown', onRecordPressDown);
-        els.holdRecordBtn.addEventListener('pointerup', onRecordPressUp);
+        window.addEventListener('pointermove', onRecordPressMove);
+        window.addEventListener('pointerup', onRecordPressUp);
         els.holdRecordBtn.addEventListener('pointercancel', () => {
           activePointerId = null;
           if (pressInitiated && appState.isRecording) {
             pressInitiated = false;
-            isTapToggleMode = true;
-            els.recordBtnLabel.textContent = '완료';
+            cancelVoiceRecordingAndReset();
           }
         });
+
+        // 모바일 사파리/크롬/삼성인터넷 터치 이벤트 호환 보완
+        els.holdRecordBtn.addEventListener('touchstart', (e) => {
+          if (e && e.cancelable) e.preventDefault();
+          touchHandledRecently = true;
+          setTimeout(() => { touchHandledRecently = false; }, 350);
+
+          if (appState.isRecording && isTapToggleMode) {
+            pressInitiated = false;
+            stopVoiceRecording(true);
+            return;
+          }
+          if (!appState.isRecording) {
+            pressInitiated = true;
+            startVoiceRecording(false);
+            updateOutsideButtonVisual(false);
+          }
+        }, { passive: false });
+
+        els.holdRecordBtn.addEventListener('touchmove', (e) => {
+          if (!pressInitiated || !appState.isRecording) return;
+          const touch = e && e.touches && e.touches[0];
+          if (touch) {
+            const inside = isPointInsideRecordButton(touch.clientX, touch.clientY);
+            updateOutsideButtonVisual(!inside);
+          }
+        }, { passive: true });
+
+        els.holdRecordBtn.addEventListener('touchend', (e) => {
+          if (e && e.cancelable) e.preventDefault();
+          touchHandledRecently = true;
+          setTimeout(() => { touchHandledRecently = false; }, 350);
+
+          if (!pressInitiated || !appState.isRecording) return;
+          pressInitiated = false;
+
+          const touch = e && e.changedTouches && e.changedTouches[0];
+          const shouldCancel = cancelOnRelease || (touch && !isPointInsideRecordButton(touch.clientX, touch.clientY));
+          if (shouldCancel) {
+            cancelVoiceRecordingAndReset();
+            return;
+          }
+
+          const heldDuration = Date.now() - holdStartTimestamp;
+          if (heldDuration >= 350) {
+            stopVoiceRecording(true);
+          } else {
+            isTapToggleMode = true;
+            els.recordBtnLabel.textContent = '완료';
+            showAlert('녹음 중입니다. 말씀하신 뒤 [완료] 또는 [교정] 버튼을 누르세요.', 'info');
+          }
+        }, { passive: false });
+
+        els.holdRecordBtn.addEventListener('touchcancel', () => {
+          touchHandledRecently = true;
+          setTimeout(() => { touchHandledRecently = false; }, 350);
+          if (pressInitiated && appState.isRecording) {
+            pressInitiated = false;
+            cancelVoiceRecordingAndReset();
+          }
+        }, { passive: true });
 
         window.addEventListener('online', () => {
           if (appState.apiKey) {
@@ -1669,34 +1821,35 @@ Reply naturally in English and provide a Korean translation. Return ONLY JSON.`;
         window.addEventListener('offline', () => {
           updateConnectionUI('error', '인터넷 연결이 끊어졌습니다 (offline).');
         });
-
-        window.addEventListener('beforeunload', () => {
-          intentionalStop = true;
-          appState.isRecording = false;
-          clearSpeechTimers();
-          stopWaveAnimation();
-          if (persistentMicStream) {
-            persistentMicStream.getTracks().forEach((t) => {
-              try { t.stop(); } catch (_) {}
-            });
-            persistentMicStream = null;
-          }
-          if (recognition && isRecognizing) {
-            try {
-              recognition.stop();
-            } catch (_) {}
-          }
-        });
       }
 
       // 초기 실행
       async function initApp() {
+        isMobileDevice = detectMobileDevice();
         bindEvents();
 
         // 페이지 로드 시 SpeechRecognition 인스턴스를 1회만 생성해 재사용
         recognition = initSpeechRecognition();
-        if ((await queryMicPermissionState()) === 'granted') {
+        if (!isMobileDevice && (await queryMicPermissionState()) === 'granted') {
           await ensurePersistentMicStream();
+        }
+
+        try {
+          const savedModel = localStorage.getItem(STORAGE_KEY_MODEL);
+          if (savedModel && MODEL_CANDIDATES.includes(savedModel)) {
+            MODEL_NAME = savedModel;
+          }
+        } catch (_) {}
+
+        try {
+          const savedLevel = localStorage.getItem(STORAGE_KEY_LEVEL);
+          if (savedLevel && LEVEL_META[savedLevel]) {
+            setLevel(savedLevel);
+          } else {
+            setLevel('low');
+          }
+        } catch (_) {
+          setLevel('low');
         }
 
         try {
