@@ -68,15 +68,6 @@
       }
     }
 
-    @keyframes cute-bar {
-      0%, 100% {
-        height: 6px;
-      }
-      50% {
-        height: 20px;
-      }
-    }
-
     .recording-glow {
       animation: pulse-ring 1.5s infinite;
     }
@@ -92,7 +83,15 @@
       width: 4px;
       height: 8px;
       border-radius: 9999px;
-      animation: cute-bar 0.65s ease-in-out infinite;
+      transition: height 60ms ease-out;
+    }
+
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
     }
   </style>
 </head>
@@ -111,12 +110,12 @@
         </div>
       </div>
 
-      <!-- 연결 상태 표시, 새로고침, API 키 설정 버튼 -->
+      <!-- 연결 상태 표시, 새로고침 버튼 -->
       <div class="flex items-center gap-1.5 shrink-0">
         <button
           id="statusPillBtn"
           type="button"
-          title="연결 상태 상세 보기"
+          title="연결 상태 상세 및 API 키 설정"
           class="flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[11px] font-semibold border transition cursor-pointer bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700"
         >
           <span id="statusDot" class="w-2 h-2 rounded-full bg-amber-500"></span>
@@ -133,14 +132,6 @@
           <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
           </svg>
-        </button>
-
-        <button
-          id="openKeyModalBtn"
-          type="button"
-          class="px-2.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-semibold shadow-sm transition cursor-pointer"
-        >
-          API키
         </button>
       </div>
     </div>
@@ -222,12 +213,12 @@
         </div>
 
         <div id="cuteEqualizer" class="flex items-center justify-center gap-1 h-6 px-2" aria-hidden="true">
-          <span class="cute-eq-bar bg-pink-500" style="animation-delay: 0ms;"></span>
-          <span class="cute-eq-bar bg-rose-400" style="animation-delay: 110ms;"></span>
-          <span class="cute-eq-bar bg-purple-400" style="animation-delay: 220ms;"></span>
-          <span class="cute-eq-bar bg-pink-500" style="animation-delay: 330ms;"></span>
-          <span class="cute-eq-bar bg-rose-400" style="animation-delay: 440ms;"></span>
-          <span class="cute-eq-bar bg-purple-400" style="animation-delay: 550ms;"></span>
+          <span class="cute-eq-bar bg-pink-500"></span>
+          <span class="cute-eq-bar bg-rose-400"></span>
+          <span class="cute-eq-bar bg-purple-400"></span>
+          <span class="cute-eq-bar bg-pink-500"></span>
+          <span class="cute-eq-bar bg-rose-400"></span>
+          <span class="cute-eq-bar bg-purple-400"></span>
         </div>
 
         <span id="pitchLevelLabel" class="text-[10px] font-bold text-pink-600 dark:text-pink-300 shrink-0">
@@ -350,11 +341,11 @@
         <p data-corrected-text class="text-sm font-bold text-indigo-950 dark:text-indigo-100 break-words select-text"></p>
       </div>
 
-      <div class="flex flex-wrap items-center gap-1.5">
+      <div class="flex items-center justify-between gap-1 overflow-x-auto no-scrollbar">
         <button
           type="button"
           data-action="listen"
-          class="action-btn px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition cursor-pointer flex items-center gap-1"
+          class="action-btn px-2 py-1.5 rounded-lg text-[11px] font-bold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition cursor-pointer shrink-0 flex items-center gap-0.5"
         >
           <span>🔊</span>
           <span>듣기</span>
@@ -362,28 +353,28 @@
         <button
           type="button"
           data-action="translation"
-          class="action-btn px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition cursor-pointer"
+          class="action-btn px-2 py-1.5 rounded-lg text-[11px] font-bold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition cursor-pointer shrink-0"
         >
           해석
         </button>
         <button
           type="button"
           data-action="explanation"
-          class="action-btn px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition cursor-pointer"
+          class="action-btn px-2 py-1.5 rounded-lg text-[11px] font-bold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition cursor-pointer shrink-0"
         >
           해설
         </button>
         <button
           type="button"
           data-action="natural"
-          class="action-btn px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition cursor-pointer"
+          class="action-btn px-2 py-1.5 rounded-lg text-[11px] font-bold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition cursor-pointer shrink-0"
         >
           자연스럽게
         </button>
         <button
           type="button"
           data-action="reply"
-          class="action-btn px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition cursor-pointer"
+          class="action-btn px-2 py-1.5 rounded-lg text-[11px] font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition cursor-pointer shrink-0"
         >
           대답
         </button>
@@ -392,7 +383,7 @@
           data-action="delete"
           title="삭제"
           aria-label="삭제"
-          class="action-btn ml-auto px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-rose-100 hover:bg-rose-200 dark:bg-rose-950/80 dark:hover:bg-rose-900 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 transition cursor-pointer"
+          class="action-btn px-2 py-1.5 rounded-lg text-[11px] font-bold bg-rose-100 hover:bg-rose-200 dark:bg-rose-950/80 dark:hover:bg-rose-900 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 transition cursor-pointer shrink-0"
         >
           ✕
         </button>
@@ -440,1266 +431,1289 @@
   </template>
 
   <script>
-    // 로컬 저장소 키 및 모델 목록 설정
-    const STORAGE_KEY_API = 'ai_eng_tutor_gemini_api_key_v1';
-    const STORAGE_KEY_LEVEL = 'ai_eng_tutor_level_v1';
-    const STORAGE_KEY_MODEL = 'ai_eng_tutor_gemini_model_v3';
-    const MODEL_CANDIDATES = [
-      'gemini-3.5-flash-lite',
-      'gemini-3-flash-preview'
-    ];
-    let MODEL_NAME = MODEL_CANDIDATES[0];
+    /**
+     * AI 영어 교정 & 회화 튜터 (한글/영어/한영혼합 음성 지원)
+     * - 순수 Web Speech API (SpeechRecognition / webkitSpeechRecognition) 단독 사용
+     * - getUserMedia / AudioContext / MediaRecorder 완전 제거로 마이크 권한 중복 팝업 차단
+     * - 단일 SpeechRecognition 인스턴스 재사용 + 한·영 혼합 실시간 누적 및 자동 재시작
+     * - 홀드(누르고 떼기) 및 탭(눌러서 시작 / 다시 눌러서 종료) 하이브리드 녹음 제어 지원
+     */
+    (function () {
+      'use strict';
 
-    // 학습 난이도 메타데이터
-    const LEVEL_META = {
-      low: {
-        label: '하',
-        badge: '하 · 어린이',
-        desc: '하 · 어린이 수준 (짧고 쉬운 한 문장)',
-        instruction:
-          'Target level: LOW (Elementary/Child level). Keep corrected sentences and AI replies to ONE short, simple, everyday sentence using basic vocabulary and clear grammar. Explanations must be friendly, simple, and easy for a child to understand.'
-      },
-      mid: {
-        label: '중',
-        badge: '중 · 중고생',
-        desc: '중 · 중고생 수준 (자연스러운 문장과 핵심 문법)',
-        instruction:
-          'Target level: MID (Middle/High school student level). Use natural, clear sentences appropriate for a Korean middle/high school learner, and explain grammar/word-choice changes clearly with helpful school-level tips.'
-      },
-      high: {
-        label: '상',
-        badge: '상 · 원어민',
-        desc: '상 · 원어민 수준 (뉘앙스·관용표현·세련된 대화)',
-        instruction:
-          'Target level: HIGH (Native-like fluent level). Deliver idiomatic, nuanced, natural native English and conversational replies, explaining subtle tone, register, collocations, and natural phrasing in detail.'
-      }
-    };
+      // 로컬 저장소 키 및 Gemini 모델 후보
+      const STORAGE_KEY_API = 'ai_eng_tutor_gemini_api_key_v1';
+      const STORAGE_KEY_LEVEL = 'ai_eng_tutor_level_v1';
+      const STORAGE_KEY_MODEL = 'ai_eng_tutor_gemini_model_v7';
+      const MODEL_CANDIDATES = [
+        'gemini-3.5-flash-lite',
+        'gemini-3.8-flash'
+      ];
+      let MODEL_NAME = MODEL_CANDIDATES[0];
 
-    // 전역 애플리케이션 상태
-    const appState = {
-      apiKey: '',
-      level: 'low',
-      connectionStatus: 'disconnected',
-      connectionDetail: 'API 키가 아직 입력되지 않았습니다.',
-      isRecording: false,
-      recognizedText: '',
-      records: [],
-      lastRequestTime: 0,
-      cooldownUntil: 0,
-      modelQuotaExceeded: {}
-    };
-
-    // DOM 요소 참조 캐싱
-    const els = {
-      statusPillBtn: document.getElementById('statusPillBtn'),
-      statusDot: document.getElementById('statusDot'),
-      statusText: document.getElementById('statusText'),
-      refreshBtn: document.getElementById('refreshBtn'),
-      openKeyModalBtn: document.getElementById('openKeyModalBtn'),
-      diagnosticBanner: document.getElementById('diagnosticBanner'),
-      diagnosticMessage: document.getElementById('diagnosticMessage'),
-      closeDiagnosticBtn: document.getElementById('closeDiagnosticBtn'),
-      levelDescText: document.getElementById('levelDescText'),
-      levelBtns: Array.from(document.querySelectorAll('.level-btn')),
-      alertBox: document.getElementById('alertBox'),
-      alertText: document.getElementById('alertText'),
-      alertCloseBtn: document.getElementById('alertCloseBtn'),
-      feedContainer: document.getElementById('feedContainer'),
-      emptyState: document.getElementById('emptyState'),
-      waveWrapper: document.getElementById('waveWrapper'),
-      waveBadge: document.getElementById('waveBadge'),
-      pitchLevelLabel: document.getElementById('pitchLevelLabel'),
-      textInput: document.getElementById('textInput'),
-      sendTextBtn: document.getElementById('sendTextBtn'),
-      holdRecordBtn: document.getElementById('holdRecordBtn'),
-      recordBtnLabel: document.getElementById('recordBtnLabel'),
-      apiKeyModal: document.getElementById('apiKeyModal'),
-      closeKeyModalBtn: document.getElementById('closeKeyModalBtn'),
-      apiKeyInput: document.getElementById('apiKeyInput'),
-      toggleKeyVisibilityBtn: document.getElementById('toggleKeyVisibilityBtn'),
-      modalStatusBox: document.getElementById('modalStatusBox'),
-      clearKeyBtn: document.getElementById('clearKeyBtn'),
-      testConnectBtn: document.getElementById('testConnectBtn'),
-      saveKeyBtn: document.getElementById('saveKeyBtn'),
-      cardTemplate: document.getElementById('correctionCardTemplate')
-    };
-
-    // 화면 상단/중앙 알림 박스 표시
-    function showAlert(message, type = 'info') {
-      els.alertText.textContent = message;
-      els.alertBox.classList.remove(
-        'hidden',
-        'bg-rose-50', 'border-rose-200', 'text-rose-800', 'dark:bg-rose-950/60', 'dark:border-rose-800', 'dark:text-rose-200',
-        'bg-amber-50', 'border-amber-200', 'text-amber-800', 'dark:bg-amber-950/60', 'dark:border-amber-800', 'dark:text-amber-200',
-        'bg-emerald-50', 'border-emerald-200', 'text-emerald-800', 'dark:bg-emerald-950/60', 'dark:border-emerald-800', 'dark:text-emerald-200'
-      );
-
-      if (type === 'error') {
-        els.alertBox.classList.add('bg-rose-50', 'border-rose-200', 'text-rose-800', 'dark:bg-rose-950/60', 'dark:border-rose-800', 'dark:text-rose-200');
-      } else if (type === 'success') {
-        els.alertBox.classList.add('bg-emerald-50', 'border-emerald-200', 'text-emerald-800', 'dark:bg-emerald-950/60', 'dark:border-emerald-800', 'dark:text-emerald-200');
-      } else {
-        els.alertBox.classList.add('bg-amber-50', 'border-amber-200', 'text-amber-800', 'dark:bg-amber-950/60', 'dark:border-amber-800', 'dark:text-amber-200');
-      }
-    }
-
-    function hideAlert() {
-      els.alertBox.classList.add('hidden');
-    }
-
-    // API 연결 상태 표시 업데이트
-    function updateConnectionUI(status, detail = '') {
-      appState.connectionStatus = status;
-      if (detail) appState.connectionDetail = detail;
-
-      els.statusDot.className = 'w-2 h-2 rounded-full';
-      els.statusPillBtn.className = 'flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[11px] font-semibold border transition cursor-pointer';
-
-      if (status === 'connected') {
-        els.statusDot.classList.add('bg-emerald-500');
-        els.statusText.textContent = '연결됨';
-        els.statusPillBtn.classList.add('bg-emerald-50', 'text-emerald-700', 'border-emerald-300', 'dark:bg-emerald-950/70', 'dark:text-emerald-300', 'dark:border-emerald-700');
-        els.diagnosticBanner.classList.add('hidden');
-      } else if (status === 'checking') {
-        els.statusDot.classList.add('bg-sky-500', 'animate-ping');
-        els.statusText.textContent = '확인중';
-        els.statusPillBtn.classList.add('bg-sky-50', 'text-sky-700', 'border-sky-300', 'dark:bg-sky-950/70', 'dark:text-sky-300', 'dark:border-sky-700');
-      } else if (status === 'error') {
-        els.statusDot.classList.add('bg-rose-500');
-        els.statusText.textContent = '끊김';
-        els.statusPillBtn.classList.add('bg-rose-50', 'text-rose-700', 'border-rose-300', 'dark:bg-rose-950/70', 'dark:text-rose-300', 'dark:border-rose-700');
-        if (appState.connectionDetail) {
-          els.diagnosticMessage.textContent = appState.connectionDetail;
-          els.diagnosticBanner.classList.remove('hidden');
+      // 학습 난이도 메타데이터
+      const LEVEL_META = {
+        low: {
+          label: '하',
+          badge: '하 · 어린이',
+          desc: '하 · 어린이 수준 (짧고 쉬운 한 문장)',
+          instruction:
+            'Target level: LOW (Elementary/Child level). Keep corrected sentences and AI replies to ONE short, simple, everyday sentence using basic vocabulary and clear grammar. Explanations must be friendly, simple, and easy for a child to understand.'
+        },
+        mid: {
+          label: '중',
+          badge: '중 · 중고생',
+          desc: '중 · 중고생 수준 (자연스러운 문장과 핵심 문법)',
+          instruction:
+            'Target level: MID (Middle/High school student level). Use natural, clear sentences appropriate for a Korean middle/high school learner, and explain grammar/word-choice changes clearly with helpful school-level tips.'
+        },
+        high: {
+          label: '상',
+          badge: '상 · 원어민',
+          desc: '상 · 원어민 수준 (뉘앙스·관용표현·세련된 대화)',
+          instruction:
+            'Target level: HIGH (Native-like fluent level). Deliver idiomatic, nuanced, natural native English and conversational replies, explaining subtle tone, register, collocations, and natural phrasing in detail.'
         }
-      } else {
-        els.statusDot.classList.add('bg-amber-500');
-        els.statusText.textContent = '미연결';
-        els.statusPillBtn.classList.add('bg-slate-100', 'text-slate-700', 'border-slate-300', 'dark:bg-slate-800', 'dark:text-slate-300', 'dark:border-slate-700');
-      }
-    }
+      };
 
-    // 난이도 버튼 선택 상태 갱신
-    function setLevel(newLevel) {
-      if (!LEVEL_META[newLevel]) return;
-      appState.level = newLevel;
-      try {
-        localStorage.setItem(STORAGE_KEY_LEVEL, newLevel);
-      } catch (_) {}
+      // 전역 애플리케이션 상태
+      const appState = {
+        apiKey: '',
+        level: 'low',
+        connectionStatus: 'disconnected',
+        connectionDetail: 'API 키가 아직 입력되지 않았습니다.',
+        isRecording: false,
+        isProcessing: false,
+        recognizedText: '',
+        records: [],
+        lastRequestTime: 0,
+        cooldownUntil: 0,
+        modelQuotaExceeded: {}
+      };
 
-      els.levelDescText.textContent = LEVEL_META[newLevel].desc;
-      els.levelBtns.forEach((btn) => {
-        const active = btn.dataset.level === newLevel;
-        btn.className = active
-          ? 'level-btn py-2 px-2 rounded-xl text-xs font-bold transition cursor-pointer border bg-indigo-600 text-white border-indigo-600 shadow-sm'
-          : 'level-btn py-2 px-2 rounded-xl text-xs font-bold transition cursor-pointer border bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700';
-      });
-    }
+      // DOM 요소 참조
+      const els = {
+        statusPillBtn: document.getElementById('statusPillBtn'),
+        statusDot: document.getElementById('statusDot'),
+        statusText: document.getElementById('statusText'),
+        refreshBtn: document.getElementById('refreshBtn'),
+        diagnosticBanner: document.getElementById('diagnosticBanner'),
+        diagnosticMessage: document.getElementById('diagnosticMessage'),
+        closeDiagnosticBtn: document.getElementById('closeDiagnosticBtn'),
+        levelDescText: document.getElementById('levelDescText'),
+        levelBtns: Array.from(document.querySelectorAll('.level-btn')),
+        alertBox: document.getElementById('alertBox'),
+        alertText: document.getElementById('alertText'),
+        alertCloseBtn: document.getElementById('alertCloseBtn'),
+        feedContainer: document.getElementById('feedContainer'),
+        emptyState: document.getElementById('emptyState'),
+        waveWrapper: document.getElementById('waveWrapper'),
+        waveBadge: document.getElementById('waveBadge'),
+        pitchLevelLabel: document.getElementById('pitchLevelLabel'),
+        textInput: document.getElementById('textInput'),
+        sendTextBtn: document.getElementById('sendTextBtn'),
+        holdRecordBtn: document.getElementById('holdRecordBtn'),
+        recordBtnLabel: document.getElementById('recordBtnLabel'),
+        apiKeyModal: document.getElementById('apiKeyModal'),
+        closeKeyModalBtn: document.getElementById('closeKeyModalBtn'),
+        apiKeyInput: document.getElementById('apiKeyInput'),
+        toggleKeyVisibilityBtn: document.getElementById('toggleKeyVisibilityBtn'),
+        modalStatusBox: document.getElementById('modalStatusBox'),
+        clearKeyBtn: document.getElementById('clearKeyBtn'),
+        testConnectBtn: document.getElementById('testConnectBtn'),
+        saveKeyBtn: document.getElementById('saveKeyBtn'),
+        cardTemplate: document.getElementById('correctionCardTemplate')
+      };
 
-    // API 키 모달 열기/닫기
-    function openKeyModal(prefillMessage = '', isError = false) {
-      els.apiKeyInput.value = appState.apiKey || '';
-      els.apiKeyInput.type = 'password';
-      els.toggleKeyVisibilityBtn.textContent = '보기';
-      if (prefillMessage) {
-        els.modalStatusBox.textContent = prefillMessage;
-        els.modalStatusBox.classList.remove('hidden', 'bg-rose-50', 'border-rose-200', 'text-rose-700', 'bg-emerald-50', 'border-emerald-200', 'text-emerald-700');
-        els.modalStatusBox.classList.add(
-          isError ? 'bg-rose-50' : 'bg-emerald-50',
-          isError ? 'border-rose-200' : 'border-emerald-200',
-          isError ? 'text-rose-700' : 'text-emerald-700'
+      // 알림 박스 표시/숨김
+      function showAlert(message, type = 'info') {
+        if (!message) return;
+        els.alertText.textContent = message;
+        els.alertBox.classList.remove(
+          'hidden',
+          'bg-rose-50', 'border-rose-200', 'text-rose-800', 'dark:bg-rose-950/60', 'dark:border-rose-800', 'dark:text-rose-200',
+          'bg-amber-50', 'border-amber-200', 'text-amber-800', 'dark:bg-amber-950/60', 'dark:border-amber-800', 'dark:text-amber-200',
+          'bg-emerald-50', 'border-emerald-200', 'text-emerald-800', 'dark:bg-emerald-950/60', 'dark:border-emerald-800', 'dark:text-emerald-200'
         );
-      } else {
-        els.modalStatusBox.classList.add('hidden');
-      }
-      els.apiKeyModal.classList.remove('hidden');
-      setTimeout(() => els.apiKeyInput.focus(), 50);
-    }
 
-    function closeKeyModal() {
-      els.apiKeyModal.classList.add('hidden');
-    }
-
-    // Gemini HTTP 오류 메시지 해석
-    function parseGeminiError(status, rawText) {
-      let apiMsg = '';
-      try {
-        const parsed = JSON.parse(rawText);
-        apiMsg = parsed?.error?.message || '';
-      } catch (_) {}
-
-      if (status === 400) {
-        return `잘못된 요청(HTTP 400): API 키 형식이 올바르지 않거나 요청이 유효하지 않습니다. ${apiMsg}`;
-      }
-      if (status === 401 || status === 403) {
-        return `인증 실패(HTTP ${status}): API 키가 유효하지 않거나 사용 권한이 없습니다. 키를 확인하거나 '비우기' 후 다시 입력해 주세요. ${apiMsg}`;
-      }
-      if (status === 404) {
-        return `모델을 찾을 수 없음(HTTP 404): ${MODEL_NAME} 엔드포인트 접근에 실패했습니다. ${apiMsg}`;
-      }
-      if (status === 429) {
-        return `요청 한도 초과(HTTP 429): ${MODEL_NAME} 무료 티어 할당량/요청 한도에 도달했습니다. ${apiMsg}`;
-      }
-      if (status >= 500) {
-        return `Google 서버 오류(HTTP ${status}): 일시적인 서버 문제입니다. 잠시 후 다시 시도해 주세요.`;
-      }
-      return `연결 오류(HTTP ${status}): ${apiMsg || '알 수 없는 오류가 발생했습니다.'}`;
-    }
-
-    function pickAvailableModel() {
-      const now = Date.now();
-      for (const candidate of MODEL_CANDIDATES) {
-        const blockedUntil = appState.modelQuotaExceeded[candidate] || 0;
-        if (now >= blockedUntil) {
-          return candidate;
+        if (type === 'error') {
+          els.alertBox.classList.add('bg-rose-50', 'border-rose-200', 'text-rose-800', 'dark:bg-rose-950/60', 'dark:border-rose-800', 'dark:text-rose-200');
+        } else if (type === 'success') {
+          els.alertBox.classList.add('bg-emerald-50', 'border-emerald-200', 'text-emerald-800', 'dark:bg-emerald-950/60', 'dark:border-emerald-800', 'dark:text-emerald-200');
+        } else {
+          els.alertBox.classList.add('bg-amber-50', 'border-amber-200', 'text-amber-800', 'dark:bg-amber-950/60', 'dark:border-amber-800', 'dark:text-amber-200');
         }
       }
-      return MODEL_CANDIDATES[MODEL_CANDIDATES.length - 1];
-    }
 
-    // Gemini REST API 호출 (재시도 및 대체 모델 전환 포함)
-    async function callGemini(payload, { allowRetry = true } = {}) {
-      const key = (appState.apiKey || '').trim();
-      if (!key) {
-        updateConnectionUI('disconnected', 'API 키가 비어 있습니다. 상단 [API키] 버튼을 눌러 키를 입력해 주세요.');
-        openKeyModal('먼저 Gemini API 키를 입력해 주세요.', true);
-        throw new Error('API 키가 입력되지 않았습니다.');
+      function hideAlert() {
+        els.alertBox.classList.add('hidden');
       }
 
-      if (!navigator.onLine) {
-        updateConnectionUI('error', '인터넷 오프라인 상태입니다. Wi-Fi 또는 모바일 데이터 연결을 확인해 주세요.');
-        throw new Error('오프라인 상태입니다.');
+      // 연결 상태 뱃지 업데이트
+      function updateConnectionUI(status, detail = '') {
+        appState.connectionStatus = status;
+        if (detail) appState.connectionDetail = detail;
+
+        els.statusDot.className = 'w-2 h-2 rounded-full';
+        els.statusPillBtn.className = 'flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[11px] font-semibold border transition cursor-pointer';
+
+        if (status === 'connected') {
+          els.statusDot.classList.add('bg-emerald-500');
+          els.statusText.textContent = '연결됨';
+          els.statusPillBtn.classList.add('bg-emerald-50', 'text-emerald-700', 'border-emerald-300', 'dark:bg-emerald-950/70', 'dark:text-emerald-300', 'dark:border-emerald-700');
+          els.diagnosticBanner.classList.add('hidden');
+        } else if (status === 'checking') {
+          els.statusDot.classList.add('bg-sky-500', 'animate-ping');
+          els.statusText.textContent = '확인중';
+          els.statusPillBtn.classList.add('bg-sky-50', 'text-sky-700', 'border-sky-300', 'dark:bg-sky-950/70', 'dark:text-sky-300', 'dark:border-sky-700');
+        } else if (status === 'error') {
+          els.statusDot.classList.add('bg-rose-500');
+          els.statusText.textContent = '끊김';
+          els.statusPillBtn.classList.add('bg-rose-50', 'text-rose-700', 'border-rose-300', 'dark:bg-rose-950/70', 'dark:text-rose-300', 'dark:border-rose-700');
+          if (appState.connectionDetail) {
+            els.diagnosticMessage.textContent = appState.connectionDetail;
+            els.diagnosticBanner.classList.remove('hidden');
+          }
+        } else {
+          els.statusDot.classList.add('bg-amber-500');
+          els.statusText.textContent = '미연결';
+          els.statusPillBtn.classList.add('bg-slate-100', 'text-slate-700', 'border-slate-300', 'dark:bg-slate-800', 'dark:text-slate-300', 'dark:border-slate-700');
+        }
       }
 
-      const now = Date.now();
-      if (now < appState.cooldownUntil) {
-        const waitSec = Math.ceil((appState.cooldownUntil - now) / 1000);
-        throw new Error(`연속 요청 제한 보호 중입니다. ${waitSec}초 후 다시 시도해 주세요.`);
-      }
-
-      const minGapMs = 1000;
-      const elapsed = now - appState.lastRequestTime;
-      if (elapsed < minGapMs) {
-        await new Promise((r) => setTimeout(r, minGapMs - elapsed));
-      }
-      appState.lastRequestTime = Date.now();
-
-      MODEL_NAME = pickAvailableModel();
-      const maxAttempts = allowRetry ? 3 : 1;
-      let delayMs = 1000;
-
-      for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-        const currentModel = MODEL_NAME;
-        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${currentModel}:generateContent?key=${encodeURIComponent(key)}`;
+      // 난이도 설정
+      function setLevel(newLevel) {
+        if (!LEVEL_META[newLevel]) return;
+        appState.level = newLevel;
         try {
-          const response = await fetch(endpoint, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload)
-          });
+          localStorage.setItem(STORAGE_KEY_LEVEL, newLevel);
+        } catch (_) {}
 
-          if (response.ok) {
-            const data = await response.json();
-            try {
-              localStorage.setItem(STORAGE_KEY_MODEL, currentModel);
-            } catch (_) {}
-            updateConnectionUI('connected', `${currentModel} 모델과 정상 연결되었습니다.`);
-            return data;
+        els.levelDescText.textContent = LEVEL_META[newLevel].desc;
+        els.levelBtns.forEach((btn) => {
+          const active = btn.dataset.level === newLevel;
+          btn.className = active
+            ? 'level-btn py-2 px-2 rounded-xl text-xs font-bold transition cursor-pointer border bg-indigo-600 text-white border-indigo-600 shadow-sm'
+            : 'level-btn py-2 px-2 rounded-xl text-xs font-bold transition cursor-pointer border bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700';
+        });
+      }
+
+      // API 키 모달 열기/닫기
+      function openKeyModal(prefillMessage = '', isError = false) {
+        els.apiKeyInput.value = appState.apiKey || '';
+        els.apiKeyInput.type = 'password';
+        els.toggleKeyVisibilityBtn.textContent = '보기';
+        if (prefillMessage) {
+          els.modalStatusBox.textContent = prefillMessage;
+          els.modalStatusBox.classList.remove('hidden', 'bg-rose-50', 'border-rose-200', 'text-rose-700', 'bg-emerald-50', 'border-emerald-200', 'text-emerald-700');
+          els.modalStatusBox.classList.add(
+            isError ? 'bg-rose-50' : 'bg-emerald-50',
+            isError ? 'border-rose-200' : 'border-emerald-200',
+            isError ? 'text-rose-700' : 'text-emerald-700'
+          );
+        } else {
+          els.modalStatusBox.classList.add('hidden');
+        }
+        els.apiKeyModal.classList.remove('hidden');
+        setTimeout(() => els.apiKeyInput.focus(), 50);
+      }
+
+      function closeKeyModal() {
+        els.apiKeyModal.classList.add('hidden');
+      }
+
+      // Gemini 오류 파싱
+      function parseGeminiError(status, rawText) {
+        let apiMsg = '';
+        try {
+          const parsed = JSON.parse(rawText);
+          apiMsg = parsed?.error?.message || '';
+        } catch (_) {}
+
+        if (status === 400) {
+          return `잘못된 요청(HTTP 400): API 키 형식이 올바르지 않거나 요청이 유효하지 않습니다. ${apiMsg}`;
+        }
+        if (status === 401 || status === 403) {
+          return `인증 실패(HTTP ${status}): API 키가 유효하지 않거나 사용 권한이 없습니다. 키를 확인하거나 '비우기' 후 다시 입력해 주세요. ${apiMsg}`;
+        }
+        if (status === 404) {
+          return `모델을 찾을 수 없음(HTTP 404): ${MODEL_NAME} 엔드포인트 접근에 실패했습니다. ${apiMsg}`;
+        }
+        if (status === 429) {
+          return `요청 한도 초과(HTTP 429): ${MODEL_NAME} 요청 한도에 도달했습니다. 잠시 후 다시 시도해 주세요. ${apiMsg}`;
+        }
+        if (status >= 500) {
+          return `Google 서버 오류(HTTP ${status}): 일시적인 서버 문제입니다. 잠시 후 다시 시도해 주세요.`;
+        }
+        return `연결 오류(HTTP ${status}): ${apiMsg || '알 수 없는 오류가 발생했습니다.'}`;
+      }
+
+      function pickAvailableModel() {
+        const now = Date.now();
+        for (const candidate of MODEL_CANDIDATES) {
+          const blockedUntil = appState.modelQuotaExceeded[candidate] || 0;
+          if (now >= blockedUntil) {
+            return candidate;
           }
+        }
+        return MODEL_CANDIDATES[MODEL_CANDIDATES.length - 1];
+      }
 
-          const errText = await response.text();
-          const isDailyQuota = /per day|PerDay|limit:\s*20|quota/i.test(errText);
-          const isUnavailableModel = response.status === 404 || /no longer available|not found|not supported/i.test(errText);
+      // Gemini API 호출
+      async function callGemini(payload, { allowRetry = true } = {}) {
+        const key = (appState.apiKey || '').trim();
+        if (!key) {
+          updateConnectionUI('disconnected', 'API 키가 비어 있습니다. 상단 연결 상태 버튼을 눌러 키를 입력해 주세요.');
+          openKeyModal('먼저 Gemini API 키를 입력해 주세요.', true);
+          throw new Error('API 키가 입력되지 않았습니다.');
+        }
 
-          if (isUnavailableModel) {
-            appState.modelQuotaExceeded[currentModel] = Date.now() + 24 * 60 * 60 * 1000;
-            const nextModel = MODEL_CANDIDATES.find((m) => Date.now() >= (appState.modelQuotaExceeded[m] || 0));
-            if (nextModel && nextModel !== currentModel) {
-              MODEL_NAME = nextModel;
-              showAlert(`${currentModel}을 사용할 수 없어 ${nextModel} 모델로 전환합니다.`, 'info');
-              continue;
+        if (!navigator.onLine) {
+          updateConnectionUI('error', '인터넷 오프라인 상태입니다. Wi-Fi 또는 모바일 데이터 연결을 확인해 주세요.');
+          throw new Error('오프라인 상태입니다.');
+        }
+
+        const now = Date.now();
+        if (now < appState.cooldownUntil) {
+          const waitSec = Math.ceil((appState.cooldownUntil - now) / 1000);
+          throw new Error(`연속 요청 제한 보호 중입니다. ${waitSec}초 후 다시 시도해 주세요.`);
+        }
+
+        const minGapMs = 150;
+        const elapsed = now - appState.lastRequestTime;
+        if (elapsed < minGapMs) {
+          await new Promise((r) => setTimeout(r, minGapMs - elapsed));
+        }
+        appState.lastRequestTime = Date.now();
+
+        MODEL_NAME = pickAvailableModel();
+        const maxAttempts = allowRetry ? 2 : 1;
+        let delayMs = 400;
+
+        for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+          const currentModel = MODEL_NAME;
+          const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${currentModel}:generateContent?key=${encodeURIComponent(key)}`;
+          try {
+            const response = await fetch(endpoint, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload)
+            });
+
+            if (response.ok) {
+              const data = await response.json();
+              try {
+                localStorage.setItem(STORAGE_KEY_MODEL, currentModel);
+              } catch (_) {}
+              updateConnectionUI('connected', `${currentModel} 모델과 정상 연결되었습니다.`);
+              return data;
             }
-          }
 
-          if (response.status === 429) {
-            appState.modelQuotaExceeded[currentModel] = Date.now() + (isDailyQuota ? 6 * 60 * 60 * 1000 : 25000);
-            const nextModel = MODEL_CANDIDATES.find((m) => Date.now() >= (appState.modelQuotaExceeded[m] || 0));
-            if (nextModel && nextModel !== currentModel) {
-              MODEL_NAME = nextModel;
-              showAlert(`${currentModel} 한도 초과로 ${nextModel} 모델로 자동 전환합니다.`, 'info');
-              continue;
+            const errText = await response.text();
+            const isDailyQuota = /per day|PerDay|limit:\s*20|quota/i.test(errText);
+            const isUnavailableModel = response.status === 404 || /no longer available|not found|not supported/i.test(errText);
+
+            if (isUnavailableModel) {
+              appState.modelQuotaExceeded[currentModel] = Date.now() + 24 * 60 * 60 * 1000;
+              const nextModel = MODEL_CANDIDATES.find((m) => Date.now() >= (appState.modelQuotaExceeded[m] || 0));
+              if (nextModel && nextModel !== currentModel) {
+                MODEL_NAME = nextModel;
+                continue;
+              }
             }
-            if (!isDailyQuota) {
-              appState.cooldownUntil = Date.now() + 6000;
+
+            if (response.status === 429) {
+              appState.modelQuotaExceeded[currentModel] = Date.now() + (isDailyQuota ? 6 * 60 * 60 * 1000 : 20000);
+              const nextModel = MODEL_CANDIDATES.find((m) => Date.now() >= (appState.modelQuotaExceeded[m] || 0));
+              if (nextModel && nextModel !== currentModel) {
+                MODEL_NAME = nextModel;
+                continue;
+              }
+              if (!isDailyQuota) {
+                appState.cooldownUntil = Date.now() + 5000;
+              }
             }
-          }
 
-          const friendly = parseGeminiError(response.status, errText);
-          if ((response.status === 429 || response.status >= 500) && attempt < maxAttempts) {
-            await new Promise((r) => setTimeout(r, delayMs));
-            delayMs *= 2;
-            continue;
-          }
-
-          updateConnectionUI('error', friendly);
-          throw new Error(friendly);
-        } catch (err) {
-          if (err.name === 'TypeError') {
-            const netMsg = '네트워크 연결 실패: 방화벽, 광고차단기, 또는 인터넷 연결 문제로 Gemini 서버에 닿지 못했습니다.';
-            if (attempt < maxAttempts) {
+            const friendly = parseGeminiError(response.status, errText);
+            if ((response.status === 429 || response.status >= 500) && attempt < maxAttempts) {
               await new Promise((r) => setTimeout(r, delayMs));
               delayMs *= 2;
               continue;
             }
-            updateConnectionUI('error', netMsg);
-            throw new Error(netMsg);
+
+            updateConnectionUI('error', friendly);
+            throw new Error(friendly);
+          } catch (err) {
+            if (err.name === 'TypeError') {
+              const netMsg = '네트워크 연결 실패: 인터넷 연결 또는 방화벽/브라우저 설정을 확인해 주세요.';
+              if (attempt < maxAttempts) {
+                await new Promise((r) => setTimeout(r, delayMs));
+                delayMs *= 2;
+                continue;
+              }
+              updateConnectionUI('error', netMsg);
+              throw new Error(netMsg);
+            }
+            throw err;
           }
-          throw err;
         }
       }
-    }
 
-    // API 연결 테스트
-    async function testApiConnection(candidateKey = null) {
-      const prevKey = appState.apiKey;
-      if (candidateKey !== null) {
-        appState.apiKey = candidateKey.trim();
-      }
-      updateConnectionUI('checking', 'API 연결 상태를 확인하는 중...');
-      els.modalStatusBox.classList.remove('hidden');
-      els.modalStatusBox.className = 'rounded-xl p-2.5 text-xs leading-relaxed border bg-sky-50 border-sky-200 text-sky-800';
-      els.modalStatusBox.textContent = 'Gemini API 연결을 테스트하고 있습니다...';
-
-      try {
-        await callGemini(
-          {
-            contents: [{ parts: [{ text: 'Reply with only: OK' }] }],
-            generationConfig: { maxOutputTokens: 10, temperature: 0 }
-          },
-          { allowRetry: false }
-        );
-        els.modalStatusBox.className = 'rounded-xl p-2.5 text-xs leading-relaxed border bg-emerald-50 border-emerald-200 text-emerald-800';
-        els.modalStatusBox.textContent = '연결 성공! API 키가 정상 작동합니다.';
-        return true;
-      } catch (err) {
+      // API 연결 테스트
+      async function testApiConnection(candidateKey = null) {
+        const prevKey = appState.apiKey;
         if (candidateKey !== null) {
-          appState.apiKey = prevKey;
+          appState.apiKey = candidateKey.trim();
         }
-        els.modalStatusBox.className = 'rounded-xl p-2.5 text-xs leading-relaxed border bg-rose-50 border-rose-200 text-rose-800';
-        els.modalStatusBox.textContent = err.message;
-        return false;
+        updateConnectionUI('checking', 'API 연결 상태를 확인하는 중...');
+        els.modalStatusBox.classList.remove('hidden');
+        els.modalStatusBox.className = 'rounded-xl p-2.5 text-xs leading-relaxed border bg-sky-50 border-sky-200 text-sky-800';
+        els.modalStatusBox.textContent = 'Gemini API 연결을 테스트하고 있습니다...';
+
+        try {
+          await callGemini(
+            {
+              contents: [{ parts: [{ text: 'Reply with only: OK' }] }],
+              generationConfig: { maxOutputTokens: 10, temperature: 0 }
+            },
+            { allowRetry: false }
+          );
+          els.modalStatusBox.className = 'rounded-xl p-2.5 text-xs leading-relaxed border bg-emerald-50 border-emerald-200 text-emerald-800';
+          els.modalStatusBox.textContent = '연결 성공! API 키가 정상 작동합니다.';
+          return true;
+        } catch (err) {
+          if (candidateKey !== null) {
+            appState.apiKey = prevKey;
+          }
+          els.modalStatusBox.className = 'rounded-xl p-2.5 text-xs leading-relaxed border bg-rose-50 border-rose-200 text-rose-800';
+          els.modalStatusBox.textContent = err.message;
+          return false;
+        }
       }
-    }
 
-    // 텍스트 음성 출력 (TTS)
-    function speakText(text) {
-      if (!text || !('speechSynthesis' in window)) {
-        showAlert('이 브라우저는 음성 읽기를 지원하지 않습니다.', 'info');
-        return;
-      }
-      try {
-        window.speechSynthesis.cancel();
-        const utter = new SpeechSynthesisUtterance(text);
-        const hasKorean = /[ㄱ-ㅎ|ㅏ-ㅣ|가-힣]/.test(text);
-        const hasEnglish = /[a-zA-Z]/.test(text);
-        utter.lang = hasEnglish && !hasKorean ? 'en-US' : hasKorean && !hasEnglish ? 'ko-KR' : 'en-US';
-        utter.rate = appState.level === 'low' ? 0.9 : 1.0;
-        window.speechSynthesis.speak(utter);
-      } catch (_) {
-        showAlert('음성 재생 중 문제가 발생했습니다.', 'info');
-      }
-    }
-
-    function escapeHtml(str) {
-      return String(str || '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
-    }
-
-    // 교정 결과 카드 생성
-    function createCardElement(record) {
-      const frag = els.cardTemplate.content.cloneNode(true);
-      const card = frag.querySelector('article');
-      card.dataset.recordId = record.id;
-
-      card.querySelector('[data-card-level]').textContent = LEVEL_META[record.level]?.badge || record.level;
-      card.querySelector('[data-original-text]').textContent = record.original;
-      card.querySelector('[data-corrected-text]').textContent = record.corrected;
-
-      card.querySelector('[data-action="listen"]').addEventListener('click', () => speakText(record.corrected));
-
-      const translationBtn = card.querySelector('[data-action="translation"]');
-      const translationPanel = card.querySelector('[data-panel="translation"]');
-      translationPanel.querySelector('[data-panel-content]').textContent = record.translation;
-      translationBtn.addEventListener('click', () => translationPanel.classList.toggle('hidden'));
-
-      const explanationBtn = card.querySelector('[data-action="explanation"]');
-      const explanationPanel = card.querySelector('[data-panel="explanation"]');
-      explanationPanel.querySelector('[data-panel-content]').textContent = record.explanation;
-      explanationBtn.addEventListener('click', () => explanationPanel.classList.toggle('hidden'));
-
-      const naturalBtn = card.querySelector('[data-action="natural"]');
-      const naturalPanel = card.querySelector('[data-panel="natural"]');
-      const naturalListEl = naturalPanel.querySelector('[data-panel-content]');
-      (record.naturalExpressions || []).forEach((item) => {
-        const row = document.createElement('div');
-        row.className = 'p-2 rounded-lg bg-white/80 dark:bg-slate-900/70 border border-purple-200/60 dark:border-purple-800/60 flex items-start justify-between gap-2';
-        const textWrap = document.createElement('div');
-        textWrap.innerHTML = `<div class="font-bold text-purple-950 dark:text-purple-100">${escapeHtml(item.phrase)}</div><div class="text-[11px] text-slate-600 dark:text-slate-300">${escapeHtml(item.note)}</div>`;
-        const miniSpeakBtn = document.createElement('button');
-        miniSpeakBtn.type = 'button';
-        miniSpeakBtn.className = 'px-2 py-1 rounded-lg bg-purple-600 hover:bg-purple-700 text-white text-[10px] font-bold shrink-0 cursor-pointer';
-        miniSpeakBtn.textContent = '🔊';
-        miniSpeakBtn.addEventListener('click', () => speakText(item.phrase));
-        row.appendChild(textWrap);
-        row.appendChild(miniSpeakBtn);
-        naturalListEl.appendChild(row);
-      });
-      naturalBtn.addEventListener('click', () => naturalPanel.classList.toggle('hidden'));
-
-      const replyBtn = card.querySelector('[data-action="reply"]');
-      const replyPanel = card.querySelector('[data-panel="reply"]');
-      const replyEnEl = replyPanel.querySelector('[data-ai-reply-en]');
-      const replyKoEl = replyPanel.querySelector('[data-ai-reply-ko]');
-      const replyKoToggleBtn = replyPanel.querySelector('[data-reply-ko-toggle]');
-      const replySpeakBtn = replyPanel.querySelector('[data-reply-speak]');
-
-      replyKoToggleBtn.addEventListener('click', () => replyKoEl.classList.toggle('hidden'));
-      replySpeakBtn.addEventListener('click', () => speakText(replyEnEl.textContent || ''));
-
-      replyBtn.addEventListener('click', async () => {
-        if (!replyPanel.classList.contains('hidden') && replyEnEl.textContent) {
-          replyPanel.classList.toggle('hidden');
+      // TTS 읽기
+      function speakText(text) {
+        if (!text || !('speechSynthesis' in window)) {
+          showAlert('이 브라우저는 음성 읽기를 지원하지 않습니다.', 'info');
           return;
         }
-        await generateAiReplyForRecord(record, card);
-      });
-
-      card.querySelector('[data-action="delete"]').addEventListener('click', () => {
-        deleteRecordCard(record.id, card);
-      });
-
-      return card;
-    }
-
-    function deleteRecordCard(recordId, cardEl) {
-      appState.records = appState.records.filter((item) => item.id !== recordId);
-      if (cardEl && cardEl.parentNode) cardEl.remove();
-      if (appState.records.length === 0 && els.emptyState) {
-        els.emptyState.classList.remove('hidden');
-      }
-    }
-
-    function scrollFeedToBottom() {
-      requestAnimationFrame(() => {
-        els.feedContainer.scrollTop = els.feedContainer.scrollHeight;
-        window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
-      });
-    }
-
-    // 문장 교정 요청
-    async function requestCorrection(inputText) {
-      const clean = (inputText || '').trim();
-      if (!clean) {
-        showAlert('교정할 문장을 입력하거나 음성으로 말해 주세요.', 'info');
-        return;
+        try {
+          window.speechSynthesis.cancel();
+          const utter = new SpeechSynthesisUtterance(text);
+          const hasKorean = /[ㄱ-ㅎ|ㅏ-ㅣ|가-힣]/.test(text);
+          const hasEnglish = /[a-zA-Z]/.test(text);
+          utter.lang = hasEnglish && !hasKorean ? 'en-US' : hasKorean && !hasEnglish ? 'ko-KR' : 'en-US';
+          utter.rate = appState.level === 'low' ? 0.9 : 1.0;
+          window.speechSynthesis.speak(utter);
+        } catch (_) {
+          showAlert('음성 재생 중 문제가 발생했습니다.', 'info');
+        }
       }
 
-      hideAlert();
-      if (els.emptyState) els.emptyState.classList.add('hidden');
+      function escapeHtml(str) {
+        return String(str || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
 
-      const loadingCard = document.createElement('div');
-      loadingCard.className = 'glass-card p-3 text-xs text-slate-500 dark:text-slate-400 flex items-center gap-2';
-      loadingCard.innerHTML = '<span class="w-2.5 h-2.5 rounded-full bg-indigo-600 animate-ping"></span><span>문장을 분석하고 교정하는 중...</span>';
-      els.feedContainer.appendChild(loadingCard);
-      scrollFeedToBottom();
+      function scrollFeedToBottom() {
+        requestAnimationFrame(() => {
+          els.feedContainer.scrollTop = els.feedContainer.scrollHeight;
+          window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
+        });
+      }
 
-      const levelCfg = LEVEL_META[appState.level] || LEVEL_META.low;
-      const systemPrompt = `You are an expert English tutor for Korean speakers.
-The user may speak or type in English, Korean, or a mix of both (Konglish/code-switching).
-${levelCfg.instruction}
-Return ONLY valid JSON matching the requested schema.`;
+      // 교정 결과 카드 생성
+      function createCardElement(record) {
+        const frag = els.cardTemplate.content.cloneNode(true);
+        const card = frag.querySelector('article');
+        card.dataset.recordId = record.id;
 
-      const userPrompt = `User input: "${clean}"
-Provide:
-1. corrected: grammatically natural English sentence (or translation/correction adapted to the user's input and difficulty level).
-2. translation: natural Korean meaning of the corrected sentence.
-3. explanation: clear Korean explanation of what changed and why (grammar, word choice, or sentence structure).
-4. naturalExpressions: 2 to 3 natural native-like alternatives/expressions with brief Korean usage notes in "note".`;
+        card.querySelector('[data-card-level]').textContent = LEVEL_META[record.level]?.badge || record.level;
+        card.querySelector('[data-original-text]').textContent = record.original;
+        card.querySelector('[data-corrected-text]').textContent = record.corrected;
 
-      try {
-        const result = await callGemini({
-          contents: [{ parts: [{ text: userPrompt }] }],
-          systemInstruction: { parts: [{ text: systemPrompt }] },
-          generationConfig: {
-            responseMimeType: 'application/json',
-            responseSchema: {
-              type: 'OBJECT',
-              properties: {
-                corrected: { type: 'STRING' },
-                translation: { type: 'STRING' },
-                explanation: { type: 'STRING' },
-                naturalExpressions: {
-                  type: 'ARRAY',
-                  items: {
-                    type: 'OBJECT',
-                    properties: {
-                      phrase: { type: 'STRING' },
-                      note: { type: 'STRING' }
-                    },
-                    required: ['phrase', 'note']
-                  }
-                }
-              },
-              required: ['corrected', 'translation', 'explanation', 'naturalExpressions']
-            }
+        card.querySelector('[data-action="listen"]').addEventListener('click', () => speakText(record.corrected));
+
+        const translationBtn = card.querySelector('[data-action="translation"]');
+        const translationPanel = card.querySelector('[data-panel="translation"]');
+        translationPanel.querySelector('[data-panel-content]').textContent = record.translation;
+        translationBtn.addEventListener('click', () => translationPanel.classList.toggle('hidden'));
+
+        const explanationBtn = card.querySelector('[data-action="explanation"]');
+        const explanationPanel = card.querySelector('[data-panel="explanation"]');
+        explanationPanel.querySelector('[data-panel-content]').textContent = record.explanation;
+        explanationBtn.addEventListener('click', () => explanationPanel.classList.toggle('hidden'));
+
+        const naturalBtn = card.querySelector('[data-action="natural"]');
+        const naturalPanel = card.querySelector('[data-panel="natural"]');
+        const naturalListEl = naturalPanel.querySelector('[data-panel-content]');
+        (record.naturalExpressions || []).forEach((item) => {
+          const row = document.createElement('div');
+          row.className = 'p-2 rounded-lg bg-white/80 dark:bg-slate-900/70 border border-purple-200/60 dark:border-purple-800/60 flex items-start justify-between gap-2';
+          const textWrap = document.createElement('div');
+          textWrap.innerHTML = `<div class="font-bold text-purple-950 dark:text-purple-100">${escapeHtml(item.phrase)}</div><div class="text-[11px] text-slate-600 dark:text-slate-300">${escapeHtml(item.note)}</div>`;
+          const miniSpeakBtn = document.createElement('button');
+          miniSpeakBtn.type = 'button';
+          miniSpeakBtn.className = 'px-2 py-1 rounded-lg bg-purple-600 hover:bg-purple-700 text-white text-[10px] font-bold shrink-0 cursor-pointer';
+          miniSpeakBtn.textContent = '🔊';
+          miniSpeakBtn.addEventListener('click', () => speakText(item.phrase));
+          row.appendChild(textWrap);
+          row.appendChild(miniSpeakBtn);
+          naturalListEl.appendChild(row);
+        });
+        naturalBtn.addEventListener('click', () => naturalPanel.classList.toggle('hidden'));
+
+        const replyBtn = card.querySelector('[data-action="reply"]');
+        const replyPanel = card.querySelector('[data-panel="reply"]');
+        const replyEnEl = replyPanel.querySelector('[data-ai-reply-en]');
+        const replyKoEl = replyPanel.querySelector('[data-ai-reply-ko]');
+        const replyKoToggleBtn = replyPanel.querySelector('[data-reply-ko-toggle]');
+        const replySpeakBtn = replyPanel.querySelector('[data-reply-speak]');
+
+        replyKoToggleBtn.addEventListener('click', () => replyKoEl.classList.toggle('hidden'));
+        replySpeakBtn.addEventListener('click', () => speakText(replyEnEl.textContent || ''));
+
+        replyBtn.addEventListener('click', async () => {
+          if (!replyPanel.classList.contains('hidden') && replyEnEl.textContent) {
+            replyPanel.classList.toggle('hidden');
+            return;
           }
+          await generateAiReplyForRecord(record, card);
         });
 
-        const rawJson = result?.candidates?.[0]?.content?.parts?.[0]?.text;
-        if (!rawJson) throw new Error('AI 응답 형식이 비어 있습니다.');
+        card.querySelector('[data-action="delete"]').addEventListener('click', () => {
+          deleteRecordCard(record.id, card);
+        });
 
-        const parsed = JSON.parse(rawJson);
-        const record = {
-          id: String(Date.now()) + '_' + Math.random().toString(36).slice(2, 6),
-          level: appState.level,
-          original: clean,
-          corrected: parsed.corrected || clean,
-          translation: parsed.translation || '',
-          explanation: parsed.explanation || '',
-          naturalExpressions: Array.isArray(parsed.naturalExpressions) ? parsed.naturalExpressions : []
-        };
-        appState.records.push(record);
-        loadingCard.remove();
-        els.feedContainer.appendChild(createCardElement(record));
-        els.textInput.value = '';
-        scrollFeedToBottom();
-      } catch (err) {
-        loadingCard.remove();
-        showAlert(err.message || '교정 요청 중 오류가 발생했습니다.', 'error');
+        return card;
       }
-    }
 
-    // 대화 이어가기 AI 대답 생성
-    async function generateAiReplyForRecord(record, cardEl) {
-      const replyPanel = cardEl.querySelector('[data-panel="reply"]');
-      const replyEnEl = replyPanel.querySelector('[data-ai-reply-en]');
-      const replyKoEl = replyPanel.querySelector('[data-ai-reply-ko]');
+      function deleteRecordCard(recordId, cardEl) {
+        appState.records = appState.records.filter((item) => item.id !== recordId);
+        if (cardEl && cardEl.parentNode) cardEl.remove();
+        if (appState.records.length === 0 && els.emptyState) {
+          els.emptyState.classList.remove('hidden');
+        }
+      }
 
-      replyPanel.classList.remove('hidden');
-      replyKoEl.classList.add('hidden');
-      replyEnEl.textContent = 'AI가 대답을 생각 중...';
-      replyKoEl.textContent = '';
+      // 텍스트 교정 요청 (한·영 혼합 음성을 자연스러운 영어로 번역·교정)
+      async function requestCorrection(inputText) {
+        const clean = (inputText || '').trim();
+        if (!clean) {
+          showAlert('교정할 문장을 입력하거나 음성으로 말해 주세요.', 'info');
+          return;
+        }
+        if (appState.isProcessing) return;
 
-      const levelCfg = LEVEL_META[appState.level] || LEVEL_META.low;
-      const prompt = `Continue a friendly, open-ended conversation in response to the user's statement.
+        // API 키가 없는 경우에도 입력창에 변환된 텍스트는 그대로 유지한 채 안내 모달 표시
+        if (!(appState.apiKey || '').trim()) {
+          updateConnectionUI('disconnected', 'API 키가 비어 있습니다. 상단 연결 상태 버튼을 눌러 키를 입력해 주세요.');
+          openKeyModal('음성이 텍스트로 변환되었습니다! AI 번역·교정을 위해 Gemini API 키를 입력해 주세요.', true);
+          return;
+        }
+
+        appState.isProcessing = true;
+        hideAlert();
+        if (els.emptyState) els.emptyState.classList.add('hidden');
+
+        const loadingCard = document.createElement('div');
+        loadingCard.className = 'glass-card p-3 text-xs text-slate-500 dark:text-slate-400 flex items-center gap-2';
+        loadingCard.innerHTML = '<span class="w-2.5 h-2.5 rounded-full bg-indigo-600 animate-ping"></span><span>번역 및 교정 중...</span>';
+        els.feedContainer.appendChild(loadingCard);
+        scrollFeedToBottom();
+
+        const levelCfg = LEVEL_META[appState.level] || LEVEL_META.low;
+        const systemPrompt = `Fast Korean-English tutor. Output ONLY JSON. ${levelCfg.instruction}`;
+        const userPrompt = `Input: "${clean}". Return corrected English ("corrected"), Korean meaning ("translation"), brief Korean note ("explanation"), and 2 short natural alternatives ("naturalExpressions": [{"phrase","note"}]).`;
+
+        try {
+          const result = await callGemini({
+            contents: [{ parts: [{ text: userPrompt }] }],
+            systemInstruction: { parts: [{ text: systemPrompt }] },
+            generationConfig: {
+              temperature: 0.1,
+              maxOutputTokens: 384,
+              responseMimeType: 'application/json',
+              responseSchema: {
+                type: 'OBJECT',
+                properties: {
+                  corrected: { type: 'STRING' },
+                  translation: { type: 'STRING' },
+                  explanation: { type: 'STRING' },
+                  naturalExpressions: {
+                    type: 'ARRAY',
+                    items: {
+                      type: 'OBJECT',
+                      properties: {
+                        phrase: { type: 'STRING' },
+                        note: { type: 'STRING' }
+                      },
+                      required: ['phrase', 'note']
+                    }
+                  }
+                },
+                required: ['corrected', 'translation', 'explanation', 'naturalExpressions']
+              }
+            }
+          });
+
+          const rawJson = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (!rawJson) throw new Error('AI 응답 형식이 비어 있습니다.');
+
+          const cleanJson = rawJson.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
+          const parsed = JSON.parse(cleanJson);
+          const record = {
+            id: String(Date.now()) + '_' + Math.random().toString(36).slice(2, 6),
+            level: appState.level,
+            original: clean,
+            corrected: parsed.corrected || clean,
+            translation: parsed.translation || '',
+            explanation: parsed.explanation || '',
+            naturalExpressions: Array.isArray(parsed.naturalExpressions) ? parsed.naturalExpressions : []
+          };
+          appState.records.push(record);
+          loadingCard.remove();
+          els.feedContainer.appendChild(createCardElement(record));
+          els.textInput.value = '';
+          appState.recognizedText = '';
+          scrollFeedToBottom();
+        } catch (err) {
+          loadingCard.remove();
+          if (appState.records.length === 0 && els.emptyState) {
+            els.emptyState.classList.remove('hidden');
+          }
+          showAlert(err.message || '교정 요청 중 오류가 발생했습니다.', 'error');
+        } finally {
+          appState.isProcessing = false;
+        }
+      }
+
+      // AI 대답 생성
+      async function generateAiReplyForRecord(record, cardEl) {
+        const replyPanel = cardEl.querySelector('[data-panel="reply"]');
+        const replyEnEl = replyPanel.querySelector('[data-ai-reply-en]');
+        const replyKoEl = replyPanel.querySelector('[data-ai-reply-ko]');
+
+        replyPanel.classList.remove('hidden');
+        replyKoEl.classList.add('hidden');
+        replyEnEl.textContent = 'AI가 대답을 생각 중...';
+        replyKoEl.textContent = '';
+
+        const levelCfg = LEVEL_META[appState.level] || LEVEL_META.low;
+        const prompt = `Continue a friendly, open-ended conversation in response to the user's statement.
 ${levelCfg.instruction}
 User original input: "${record.original}"
 Corrected English sentence: "${record.corrected}"
 
 Reply naturally in English and provide a Korean translation. Return ONLY JSON.`;
 
-      try {
-        const result = await callGemini({
-          contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: {
-            responseMimeType: 'application/json',
-            responseSchema: {
-              type: 'OBJECT',
-              properties: {
-                replyEn: { type: 'STRING' },
-                replyKo: { type: 'STRING' }
-              },
-              required: ['replyEn', 'replyKo']
-            }
-          }
-        });
-
-        const rawJson = result?.candidates?.[0]?.content?.parts?.[0]?.text;
-        const parsed = JSON.parse(rawJson || '{}');
-        replyEnEl.textContent = parsed.replyEn || "That's interesting! Tell me more.";
-        replyKoEl.textContent = parsed.replyKo || '흥미롭네요! 더 이야기해 주세요.';
-      } catch (err) {
-        replyEnEl.textContent = '대답을 불러오지 못했습니다.';
-        replyKoEl.textContent = err.message;
-        replyKoEl.classList.remove('hidden');
-      }
-    }
-
-    // 음성 인식 및 파형 시각화 상태
-    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
-    let recognition = null;
-    let recognitionSession = 0;
-    let submitOnStop = false;
-    let stopFallbackTimer = null;
-    let committedFinalText = '';
-    let latestInterimText = '';
-    let hasReceivedSpeech = false;
-    let restartTimer = null;
-    let speechErrorReason = '';
-    let usingFallbackAudioCapture = false;
-    let fallbackMediaRecorder = null;
-    let fallbackAudioChunks = [];
-    let isTranscribingOnly = false;
-    let pendingCorrectionTimer = null;
-
-    let audioCtx = null;
-    let analyser = null;
-    let micStream = null;
-    let waveRafId = null;
-    let eqBars = [];
-
-    function estimatePitchHz(timeDomainData, sampleRate) {
-      let rms = 0;
-      for (let i = 0; i < timeDomainData.length; i++) {
-        const v = (timeDomainData[i] - 128) / 128;
-        rms += v * v;
-      }
-      rms = Math.sqrt(rms / timeDomainData.length);
-      if (rms < 0.025) return { hz: 0, volume: 0 };
-
-      const size = timeDomainData.length;
-      let bestOffset = -1;
-      let bestCorr = 0;
-      const minPeriod = Math.floor(sampleRate / 500);
-      const maxPeriod = Math.min(size - 1, Math.floor(sampleRate / 70));
-
-      for (let offset = minPeriod; offset <= maxPeriod; offset++) {
-        let corr = 0;
-        for (let i = 0; i < size - offset; i++) {
-          const a = (timeDomainData[i] - 128) / 128;
-          const b = (timeDomainData[i + offset] - 128) / 128;
-          corr += a * b;
-        }
-        if (corr > bestCorr) {
-          bestCorr = corr;
-          bestOffset = offset;
-        }
-      }
-
-      const hz = bestOffset > 0 && bestCorr > 0.2 ? Math.round(sampleRate / bestOffset) : 0;
-      return { hz, volume: Math.min(1, rms * 5) };
-    }
-
-    function drawPitchWave() {
-      if (!appState.isRecording) return;
-      if (!eqBars.length) {
-        eqBars = Array.from(document.querySelectorAll('#cuteEqualizer .cute-eq-bar'));
-      }
-
-      if (analyser && audioCtx) {
-        const bufferLen = analyser.fftSize;
-        const dataArray = new Uint8Array(bufferLen);
-        analyser.getByteTimeDomainData(dataArray);
-
-        const { hz, volume } = estimatePitchHz(dataArray, audioCtx.sampleRate);
-        els.pitchLevelLabel.textContent = hz > 0 ? `♪ ${hz}Hz` : '♪ 듣는중';
-
-        const pitchFactor = hz > 0 ? Math.min(1, Math.max(0.25, (hz - 90) / 280)) : 0.35;
-        eqBars.forEach((bar, idx) => {
-          const centerWeight = 1 - Math.abs(idx - (eqBars.length - 1) / 2) * 0.14;
-          const activeScale = volume > 0 ? (0.35 + volume * 0.65 * centerWeight) : 0.28;
-          const pxHeight = Math.max(6, Math.min(22, Math.round(6 + 16 * activeScale * (0.65 + 0.35 * pitchFactor))));
-          bar.style.animation = 'none';
-          bar.style.height = `${pxHeight}px`;
-        });
-      } else {
-        els.pitchLevelLabel.textContent = '♪ 쫑긋';
-        eqBars.forEach((bar) => {
-          bar.style.animation = 'cute-bar 0.65s ease-in-out infinite';
-        });
-      }
-
-      waveRafId = requestAnimationFrame(drawPitchWave);
-    }
-
-    async function startMicVisualizer() {
-      eqBars = Array.from(document.querySelectorAll('#cuteEqualizer .cute-eq-bar'));
-      eqBars.forEach((bar) => {
-        bar.style.animation = 'cute-bar 0.65s ease-in-out infinite';
-      });
-
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
-      try {
-        micStream = await navigator.mediaDevices.getUserMedia({
-          audio: { echoCancellation: true, noiseSuppression: true }
-        });
-        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-        if (AudioContextClass) {
-          audioCtx = new AudioContextClass();
-          const source = audioCtx.createMediaStreamSource(micStream);
-          analyser = audioCtx.createAnalyser();
-          analyser.fftSize = 1024;
-          source.connect(analyser);
-        }
-      } catch (_) {}
-      drawPitchWave();
-    }
-
-    function stopMicVisualizer() {
-      if (waveRafId) {
-        cancelAnimationFrame(waveRafId);
-        waveRafId = null;
-      }
-      if (micStream) {
-        micStream.getTracks().forEach((t) => {
-          try { t.stop(); } catch (_) {}
-        });
-        micStream = null;
-      }
-      if (audioCtx) {
-        try { audioCtx.close(); } catch (_) {}
-        audioCtx = null;
-      }
-      analyser = null;
-      eqBars.forEach((bar) => {
-        bar.style.animation = 'cute-bar 0.65s ease-in-out infinite';
-        bar.style.height = '8px';
-      });
-      els.pitchLevelLabel.textContent = '♪ 0Hz';
-    }
-
-    function stopFallbackRecorder() {
-      if (fallbackMediaRecorder) {
         try {
-          if (fallbackMediaRecorder.state !== 'inactive') {
-            fallbackMediaRecorder.stop();
-          }
-          if (fallbackMediaRecorder.stream) {
-            fallbackMediaRecorder.stream.getTracks().forEach((t) => {
-              try { t.stop(); } catch (_) {}
-            });
-          }
-        } catch (_) {}
-      }
-    }
-
-    function destroySpeechInstance() {
-      recognitionSession += 1;
-      if (stopFallbackTimer) {
-        clearTimeout(stopFallbackTimer);
-        stopFallbackTimer = null;
-      }
-      if (restartTimer) {
-        clearTimeout(restartTimer);
-        restartTimer = null;
-      }
-      if (recognition) {
-        recognition.onresult = null;
-        recognition.onerror = null;
-        recognition.onend = null;
-        try { recognition.stop(); } catch (_) {}
-        try { recognition.abort(); } catch (_) {}
-        recognition = null;
-      }
-    }
-
-    function syncRecognizedDisplay() {
-      const merged = [committedFinalText.trim(), latestInterimText.trim()].filter(Boolean).join(' ').trim();
-      appState.recognizedText = merged;
-      if (merged) {
-        els.textInput.value = merged;
-      }
-    }
-
-    async function transcribeOnlyThenCorrect(audioBlob) {
-      if (!audioBlob || audioBlob.size < 200) {
-        showAlert('녹음된 소리가 짧거나 없습니다. 버튼을 누른 채 또박또박 말해 주세요.', 'info');
-        return;
-      }
-
-      isTranscribingOnly = true;
-      els.textInput.value = '';
-      els.textInput.placeholder = '1단계: 음성 인식 중...';
-      showAlert('1단계: 말하는 내용을 먼저 인식하는 중입니다...', 'info');
-
-      try {
-        const base64Audio = await new Promise((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onloadend = () => {
-            const res = String(reader.result || '');
-            const idx = res.indexOf(',');
-            resolve(idx >= 0 ? res.slice(idx + 1) : res);
-          };
-          reader.onerror = () => reject(new Error('오디오 데이터를 읽지 못했습니다.'));
-          reader.readAsDataURL(audioBlob);
-        });
-
-        const sttResult = await callGemini({
-          contents: [{
-            parts: [
-              { text: 'Transcribe the spoken audio accurately in Korean, English, or mixed Korean-English. Return ONLY the plain transcribed text without quotes or commentary.' },
-              {
-                inlineData: {
-                  mimeType: audioBlob.type || 'audio/webm',
-                  data: base64Audio
-                }
+          const result = await callGemini({
+            contents: [{ parts: [{ text: prompt }] }],
+            generationConfig: {
+              responseMimeType: 'application/json',
+              responseSchema: {
+                type: 'OBJECT',
+                properties: {
+                  replyEn: { type: 'STRING' },
+                  replyKo: { type: 'STRING' }
+                },
+                required: ['replyEn', 'replyKo']
               }
-            ]
-          }],
-          generationConfig: { temperature: 0 }
+            }
+          });
+
+          const rawJson = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+          const parsed = JSON.parse(rawJson || '{}');
+          replyEnEl.textContent = parsed.replyEn || "That's interesting! Tell me more.";
+          replyKoEl.textContent = parsed.replyKo || '흥미롭네요! 더 이야기해 주세요.';
+        } catch (err) {
+          replyEnEl.textContent = '대답을 불러오지 못했습니다.';
+          replyKoEl.textContent = err.message;
+          replyKoEl.classList.remove('hidden');
+        }
+      }
+
+      // =========================================================================
+      // 순수 Web Speech API 단독 음성 인식 엔진
+      // - getUserMedia / AudioContext / MediaRecorder 미사용 (마이크 권한 중복 팝업 예방)
+      // - 단일 SpeechRecognition 인스턴스 재사용 + 홀드(누르고 떼기) & 탭 토글 지원
+      // =========================================================================
+      const SpeechRecognitionCtor =
+        window.SpeechRecognition || window.webkitSpeechRecognition || null;
+
+      let recognition = null;
+      let isRecognizing = false;
+      let intentionalStop = false;
+      let pendingSubmitAfterStop = false;
+      let restartTimerId = null;
+      let finalizeTimerId = null;
+      let waveRafId = null;
+      let eqBars = [];
+      let speechActivityPulse = 0;
+
+      let committedFinalText = '';
+      let latestInterimText = '';
+      let turnBaselineText = '';
+      let micSessionWarm = false;
+      let holdStartTimestamp = 0;
+      let isTapToggleMode = false;
+      let persistentMicStream = null;
+      let micWarmupPromise = null;
+
+      // 브라우저가 SpeechRecognition.start()마다 마이크 권한을 재요청하지 않도록 오디오 스트림을 한 번 열고 유지
+      async function ensurePersistentMicStream() {
+        if (persistentMicStream && persistentMicStream.getAudioTracks().some((t) => t.readyState === 'live')) {
+          return persistentMicStream;
+        }
+        if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
+          return null;
+        }
+        if (micWarmupPromise) {
+          return micWarmupPromise;
+        }
+        micWarmupPromise = navigator.mediaDevices
+          .getUserMedia({
+            audio: {
+              echoCancellation: true,
+              noiseSuppression: true,
+              autoGainControl: true
+            }
+          })
+          .then((stream) => {
+            persistentMicStream = stream;
+            return stream;
+          })
+          .catch(() => null)
+          .finally(() => {
+            micWarmupPromise = null;
+          });
+        return micWarmupPromise;
+      }
+
+      async function queryMicPermissionState() {
+        if (!navigator.permissions || typeof navigator.permissions.query !== 'function') {
+          return 'prompt';
+        }
+        try {
+          const status = await navigator.permissions.query({ name: 'microphone' });
+          return status && status.state ? status.state : 'prompt';
+        } catch (_) {
+          return 'prompt';
+        }
+      }
+
+      // 파형 인디케이터 애니메이션 (getUserMedia 없이 CSS/JS로 부드럽게 동작)
+      function startWaveAnimation() {
+        if (!eqBars.length) {
+          eqBars = Array.from(document.querySelectorAll('#cuteEqualizer .cute-eq-bar'));
+        }
+        if (waveRafId !== null) {
+          cancelAnimationFrame(waveRafId);
+          waveRafId = null;
+        }
+
+        function tick() {
+          if (!appState.isRecording) return;
+
+          const hasLiveText = Boolean((latestInterimText || committedFinalText).trim());
+          const now = performance.now() * 0.011;
+
+          if (speechActivityPulse > 0) {
+            speechActivityPulse = Math.max(0, speechActivityPulse - 0.045);
+          }
+
+          if (speechActivityPulse > 0.15 || latestInterimText.trim()) {
+            els.waveBadge.textContent = '인식중';
+            els.pitchLevelLabel.textContent = '♪ 인식 중';
+          } else if (hasLiveText) {
+            els.waveBadge.textContent = '계속듣는중';
+            els.pitchLevelLabel.textContent = '♪ 듣는 중';
+          } else {
+            els.waveBadge.textContent = '쫑긋듣는중';
+            els.pitchLevelLabel.textContent = '♪ 듣는 중';
+          }
+
+          const energy = Math.max(speechActivityPulse, latestInterimText.trim() ? 0.65 : 0.25);
+          eqBars.forEach((bar, idx) => {
+            const centerBoost = 1 - Math.abs(idx - (eqBars.length - 1) / 2) * 0.12;
+            const wave = (Math.sin(now + idx * 0.9) + 1) * 0.5;
+            const heightPx = Math.max(6, Math.min(22, Math.round(6 + wave * 16 * energy * centerBoost)));
+            bar.style.animation = 'none';
+            bar.style.height = `${heightPx}px`;
+          });
+
+          waveRafId = requestAnimationFrame(tick);
+        }
+
+        waveRafId = requestAnimationFrame(tick);
+      }
+
+      function stopWaveAnimation() {
+        if (waveRafId !== null) {
+          cancelAnimationFrame(waveRafId);
+          waveRafId = null;
+        }
+        speechActivityPulse = 0;
+        eqBars.forEach((bar) => {
+          bar.style.animation = 'none';
+          bar.style.height = '6px';
         });
+        els.waveBadge.textContent = '쫑긋듣는중';
+        els.pitchLevelLabel.textContent = '♪ 듣는 중';
+      }
 
-        const spokenText = (sttResult?.candidates?.[0]?.content?.parts?.[0]?.text || '').trim();
-        isTranscribingOnly = false;
-        els.textInput.placeholder = '말하거나 입력 (한/영/혼합)';
+      function clearSpeechTimers() {
+        if (restartTimerId !== null) {
+          clearTimeout(restartTimerId);
+          restartTimerId = null;
+        }
+        if (finalizeTimerId !== null) {
+          clearTimeout(finalizeTimerId);
+          finalizeTimerId = null;
+        }
+      }
 
-        if (!spokenText) {
-          showAlert('음성 인식 결과가 비어 있습니다. 다시 말해 주세요.', 'info');
+      // 확정 텍스트와 중간 텍스트를 자연스럽게 합쳐 입력창에 실시간 표시
+      function mergeTranscript(baseText, additionText) {
+        const a = (baseText || '').trim();
+        const b = (additionText || '').trim();
+        if (!a) return b;
+        if (!b) return a;
+        if (a.endsWith(b)) return a;
+        return `${a} ${b}`.trim();
+      }
+
+      function getCurrentTurnTranscript() {
+        const merged = mergeTranscript(committedFinalText, latestInterimText).trim();
+        if (!merged) return '';
+        if (turnBaselineText && merged.startsWith(turnBaselineText)) {
+          return merged.slice(turnBaselineText.length).trim();
+        }
+        return merged;
+      }
+
+      function updateLiveTranscriptInput() {
+        const turnText = getCurrentTurnTranscript();
+        appState.recognizedText = turnText;
+        if (appState.isRecording && turnText) {
+          els.textInput.value = turnText;
+        }
+      }
+
+      // 중간 인식 상태 메시지 및 인디케이터 업데이트
+      function setInterimPreview(previewText, active) {
+        if (!els.waveBadge || !els.pitchLevelLabel) return;
+        if (active) {
+          els.waveBadge.textContent = '인식중';
+          els.pitchLevelLabel.textContent = previewText ? `♪ ${previewText}` : '♪ 듣는 중';
+        } else {
+          els.waveBadge.textContent = '쫑긋듣는중';
+          els.pitchLevelLabel.textContent = '♪ 듣는 중';
+        }
+      }
+
+      function setRecordingVisualState(recording) {
+        if (recording) {
+          els.waveWrapper.classList.remove('hidden');
+          els.waveWrapper.classList.add('flex');
+          els.holdRecordBtn.classList.add('recording-glow', 'bg-rose-700');
+          els.recordBtnLabel.textContent = '녹음중';
+          els.textInput.placeholder = '듣고 있어요... 말씀해 주세요';
+          startWaveAnimation();
+        } else {
+          els.waveWrapper.classList.add('hidden');
+          els.waveWrapper.classList.remove('flex');
+          els.holdRecordBtn.classList.remove('recording-glow', 'bg-rose-700');
+          els.recordBtnLabel.textContent = '녹음';
+          els.textInput.placeholder = '말하거나 입력 (한/영/혼합)';
+          stopWaveAnimation();
+        }
+      }
+
+      // 단일 SpeechRecognition 인스턴스 생성 (페이지 로드 시 1회만 호출)
+      function initSpeechRecognition() {
+        if (!SpeechRecognitionCtor) return null;
+
+        try {
+          const rec = new SpeechRecognitionCtor();
+          rec.lang = 'ko-KR';
+          rec.continuous = true;
+          rec.interimResults = true;
+          rec.maxAlternatives = 1;
+
+          rec.onstart = function () {
+            isRecognizing = true;
+            micSessionWarm = true;
+            if (appState.isRecording) {
+              els.waveBadge.textContent = '듣는중';
+              els.pitchLevelLabel.textContent = '♪ 듣는 중';
+            }
+          };
+
+          rec.onresult = function (event) {
+            micSessionWarm = true;
+            if (!appState.isRecording) return;
+
+            let finalChunk = '';
+            let interimChunk = '';
+
+            for (let i = event.resultIndex; i < event.results.length; i += 1) {
+              const res = event.results[i];
+              const transcript = res[0] && res[0].transcript ? res[0].transcript.trim() : '';
+              if (!transcript) continue;
+
+              speechActivityPulse = 1;
+              if (res.isFinal) {
+                finalChunk = mergeTranscript(finalChunk, transcript);
+              } else {
+                interimChunk = mergeTranscript(interimChunk, transcript);
+              }
+            }
+
+            if (finalChunk) {
+              committedFinalText = mergeTranscript(committedFinalText, finalChunk);
+              latestInterimText = '';
+            } else {
+              latestInterimText = interimChunk;
+            }
+
+            updateLiveTranscriptInput();
+          };
+
+          rec.onerror = function (event) {
+            const errorCode = event && event.error ? event.error : 'unknown';
+
+            // 'aborted'는 의도적인 중지나 재시작 과정에서 흔히 발생하므로 별도 오류로 과민 반응하지 않음
+            if (errorCode === 'aborted') {
+              return;
+            }
+
+            // 'no-speech'는 침묵 시 발생할 수 있으며, 연속 녹음 중이면 onend에서 자동 재시작 시도
+            if (errorCode === 'no-speech') {
+              if (appState.isRecording) {
+                els.pitchLevelLabel.textContent = '♪ 듣는 중';
+              }
+              return;
+            }
+
+            if (errorCode === 'not-allowed' || errorCode === 'service-not-allowed') {
+              micSessionWarm = false;
+              appState.isRecording = false;
+              intentionalStop = true;
+              pendingSubmitAfterStop = false;
+              isTapToggleMode = false;
+              clearSpeechTimers();
+              setRecordingVisualState(false);
+              showAlert(
+                'error',
+                '마이크 권한이 거부되었거나 차단되었습니다. 브라우저 주소창 왼쪽의 권한 설정에서 마이크를 허용해 주세요.'
+              );
+              return;
+            }
+
+            if (errorCode === 'audio-capture') {
+              micSessionWarm = false;
+              appState.isRecording = false;
+              intentionalStop = true;
+              pendingSubmitAfterStop = false;
+              isTapToggleMode = false;
+              clearSpeechTimers();
+              setRecordingVisualState(false);
+              showAlert(
+                'error',
+                '사용 가능한 마이크 장치를 찾을 수 없습니다. 마이크 연결 및 시스템 설정을 확인해 주세요.'
+              );
+              return;
+            }
+
+            if (errorCode === 'network') {
+              showAlert(
+                'warning',
+                '음성 인식 서버 연결에 일시적인 네트워크 문제가 발생했습니다. 연결 상태를 확인해 주세요.'
+              );
+              return;
+            }
+
+            showAlert('warning', `음성 인식 중 오류가 발생했습니다 (${errorCode}).`);
+          };
+
+          rec.onend = function () {
+            isRecognizing = false;
+            setInterimPreview('', false);
+
+            if (latestInterimText.trim()) {
+              committedFinalText = mergeTranscript(committedFinalText, latestInterimText);
+              latestInterimText = '';
+            }
+            if (appState.isRecording) {
+              updateLiveTranscriptInput();
+            }
+
+            // 녹음 중이거나 마이크 세션이 활성화된 상태면 세션을 끊지 않고 백그라운드에서 유지해 다음 녹음 시 권한 재요청 방지
+            if ((appState.isRecording && !intentionalStop) || micSessionWarm) {
+              clearSpeechTimers();
+              restartTimerId = window.setTimeout(() => {
+                restartTimerId = null;
+                if (isRecognizing || !recognition) return;
+                if (!(appState.isRecording && !intentionalStop) && !micSessionWarm) return;
+                try {
+                  recognition.lang = 'ko-KR';
+                  recognition.start();
+                } catch (_) {
+                  // 이미 시작 중이면 무시
+                }
+              }, 80);
+            }
+          };
+
+          return rec;
+        } catch (err) {
+          console.error('SpeechRecognition 초기화 실패:', err);
+          showAlert('error', '음성 인식 엔진을 초기화하는 중 문제가 발생했습니다.');
+          return null;
+        }
+      }
+
+      // 음성 인식 완료 후 입력창 텍스트 확인 및 Gemini AI 번역·교정 호출
+      function completeVoiceAndRequestCorrection() {
+        clearSpeechTimers();
+        const finalText = (getCurrentTurnTranscript() || appState.recognizedText || els.textInput.value || '').trim();
+        const mergedAll = mergeTranscript(committedFinalText, latestInterimText).trim();
+        committedFinalText = mergedAll;
+        latestInterimText = '';
+        turnBaselineText = mergedAll;
+        appState.recognizedText = '';
+
+        if (!finalText) {
+          showAlert('음성이 인식되지 않았습니다. 버튼을 누르고 또박또박 말씀해 주세요.', 'info');
           return;
         }
 
-        els.textInput.value = spokenText;
-        showAlert(`인식 완료: "${spokenText}" → 교정을 진행합니다.`, 'info');
+        els.textInput.value = finalText;
+        requestCorrection(finalText);
+      }
 
-        pendingCorrectionTimer = setTimeout(() => {
-          pendingCorrectionTimer = null;
-          if (!appState.isRecording) {
-            requestCorrection(spokenText);
+      // 녹음 시작
+      async function startVoiceRecording(tapMode = false) {
+        if (!SpeechRecognitionCtor) {
+          showAlert('이 브라우저는 음성 인식을 지원하지 않습니다. Chrome 또는 Edge 브라우저를 사용해 주세요.', 'error');
+          return;
+        }
+        if (appState.isProcessing) return;
+
+        if (!recognition) {
+          recognition = initSpeechRecognition();
+        }
+        if (!recognition) {
+          showAlert('음성 인식 엔진을 시작할 수 없습니다. 페이지를 새로고침해 주세요.', 'error');
+          return;
+        }
+
+        clearSpeechTimers();
+        intentionalStop = false;
+        pendingSubmitAfterStop = false;
+        isTapToggleMode = false;
+        appState.isRecording = true;
+        holdStartTimestamp = Date.now();
+
+        turnBaselineText = mergeTranscript(committedFinalText, latestInterimText).trim();
+        appState.recognizedText = '';
+        els.textInput.value = '';
+
+        hideAlert();
+        setRecordingVisualState(true);
+        setInterimPreview('말씀을 듣고 있습니다...', true);
+
+        const permState = await queryMicPermissionState();
+        if (permState === 'granted' || micSessionWarm || persistentMicStream) {
+          await ensurePersistentMicStream();
+        } else {
+          await ensurePersistentMicStream();
+        }
+
+        if (!isRecognizing) {
+          try {
+            recognition.lang = 'ko-KR';
+            recognition.start();
+          } catch (_) {
+            // 이미 활성 세션이 열려 있는 경우 그대로 이어서 수신
           }
-        }, 250);
-      } catch (err) {
-        isTranscribingOnly = false;
-        els.textInput.placeholder = '말하거나 입력 (한/영/혼합)';
-        showAlert(err.message || '음성 인식 중 오류가 발생했습니다.', 'error');
-      }
-    }
-
-    function finalizeRecognizedInput() {
-      syncRecognizedDisplay();
-      const text = (appState.recognizedText || els.textInput.value || '').trim();
-      els.textInput.placeholder = '말하거나 입력 (한/영/혼합)';
-      destroySpeechInstance();
-      committedFinalText = '';
-      latestInterimText = '';
-      hasReceivedSpeech = false;
-      speechErrorReason = '';
-
-      if (pendingCorrectionTimer) {
-        clearTimeout(pendingCorrectionTimer);
-        pendingCorrectionTimer = null;
+        }
       }
 
-      if (text) {
-        els.textInput.value = text;
-        usingFallbackAudioCapture = false;
-        fallbackAudioChunks = [];
-        fallbackMediaRecorder = null;
-        showAlert(`인식 완료: "${text}" → 잠시 후 교정을 시작합니다.`, 'info');
+      // 녹음 중지 및 AI 교정 요청 (recognition.stop()으로 마이크 세션을 닫지 않고 즉시 확정해 권한 재요청/지연 방지)
+      // 녹음 중지 및 AI 교정 요청
+      function stopVoiceRecording(submitToAi = true) {
+        if (!appState.isRecording) return;
 
-        pendingCorrectionTimer = setTimeout(() => {
-          pendingCorrectionTimer = null;
-          if (!appState.isRecording && !isTranscribingOnly) {
-            requestCorrection(text);
-          }
-        }, 250);
-      } else if (usingFallbackAudioCapture && fallbackAudioChunks.length > 0) {
-        const audioBlob = new Blob(fallbackAudioChunks, { type: fallbackMediaRecorder?.mimeType || 'audio/webm' });
-        fallbackAudioChunks = [];
-        fallbackMediaRecorder = null;
-        usingFallbackAudioCapture = false;
-        transcribeOnlyThenCorrect(audioBlob);
-      } else {
-        usingFallbackAudioCapture = false;
-        fallbackAudioChunks = [];
-        fallbackMediaRecorder = null;
-        showAlert('음성이 인식되지 않았습니다. 마이크 권한과 주변 소음을 확인하고 다시 말해 주세요.', 'info');
-      }
-    }
+        intentionalStop = true;
+        appState.isRecording = false;
+        isTapToggleMode = false;
+        clearSpeechTimers();
+        setRecordingVisualState(false);
+        setInterimPreview('', false);
 
-    function startFallbackAudioRecording() {
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
-        return;
+        if (!submitToAi) {
+          turnBaselineText = mergeTranscript(committedFinalText, latestInterimText).trim();
+          latestInterimText = '';
+          appState.recognizedText = '';
+          return;
+        }
+
+        const waitMs = latestInterimText.trim() ? 80 : 0;
+        if (waitMs === 0) {
+          completeVoiceAndRequestCorrection();
+          return;
+        }
+        finalizeTimerId = window.setTimeout(() => {
+          finalizeTimerId = null;
+          completeVoiceAndRequestCorrection();
+        }, waitMs);
       }
-      navigator.mediaDevices.getUserMedia({ audio: true })
-        .then((stream) => {
-          if (!appState.isRecording) {
-            stream.getTracks().forEach((t) => t.stop());
+
+      // 화면 및 기록 초기화
+      function resetAppScreen() {
+        intentionalStop = true;
+        appState.isRecording = false;
+        appState.isProcessing = false;
+        pendingSubmitAfterStop = false;
+        isTapToggleMode = false;
+        clearSpeechTimers();
+
+        if (recognition && isRecognizing) {
+          try {
+            recognition.stop();
+          } catch (_) {}
+        }
+
+        setRecordingVisualState(false);
+        committedFinalText = '';
+        latestInterimText = '';
+        appState.recognizedText = '';
+        els.textInput.value = '';
+        hideAlert();
+
+        appState.records = [];
+        Array.from(els.feedContainer.querySelectorAll('article')).forEach((el) => el.remove());
+        if (els.emptyState) {
+          els.emptyState.classList.remove('hidden');
+        }
+        if ('speechSynthesis' in window) {
+          try { window.speechSynthesis.cancel(); } catch (_) {}
+        }
+        showAlert('화면을 새로고침했습니다.', 'success');
+      }
+
+      // 이벤트 바인딩
+      function bindEvents() {
+        els.levelBtns.forEach((btn) => {
+          btn.addEventListener('click', () => setLevel(btn.dataset.level));
+        });
+
+        els.refreshBtn.addEventListener('click', resetAppScreen);
+
+        els.closeKeyModalBtn.addEventListener('click', closeKeyModal);
+        els.statusPillBtn.addEventListener('click', () => {
+          openKeyModal(appState.connectionDetail, appState.connectionStatus === 'error');
+        });
+        els.closeDiagnosticBtn.addEventListener('click', () => {
+          els.diagnosticBanner.classList.add('hidden');
+        });
+        els.alertCloseBtn.addEventListener('click', hideAlert);
+
+        els.toggleKeyVisibilityBtn.addEventListener('click', () => {
+          const isPwd = els.apiKeyInput.type === 'password';
+          els.apiKeyInput.type = isPwd ? 'text' : 'password';
+          els.toggleKeyVisibilityBtn.textContent = isPwd ? '숨김' : '보기';
+        });
+
+        els.clearKeyBtn.addEventListener('click', () => {
+          els.apiKeyInput.value = '';
+          appState.apiKey = '';
+          try {
+            localStorage.removeItem(STORAGE_KEY_API);
+          } catch (_) {}
+          updateConnectionUI('disconnected', 'API 키가 비워졌습니다. 새 키를 입력해 주세요.');
+          els.modalStatusBox.classList.remove('hidden');
+          els.modalStatusBox.className = 'rounded-xl p-2.5 text-xs leading-relaxed border bg-amber-50 border-amber-200 text-amber-800';
+          els.modalStatusBox.textContent = '저장된 API 키를 비웠습니다. 올바른 키를 입력한 뒤 저장하세요.';
+          els.apiKeyInput.focus();
+        });
+
+        els.testConnectBtn.addEventListener('click', async () => {
+          await testApiConnection(els.apiKeyInput.value);
+        });
+
+        els.saveKeyBtn.addEventListener('click', async () => {
+          const trimmed = (els.apiKeyInput.value || '').trim();
+          if (!trimmed) {
+            els.modalStatusBox.classList.remove('hidden');
+            els.modalStatusBox.className = 'rounded-xl p-2.5 text-xs leading-relaxed border bg-rose-50 border-rose-200 text-rose-800';
+            els.modalStatusBox.textContent = 'API 키를 입력해 주세요.';
             return;
           }
-          fallbackAudioChunks = [];
-          const recorder = new MediaRecorder(stream);
-          fallbackMediaRecorder = recorder;
-          usingFallbackAudioCapture = true;
-          recorder.ondataavailable = (ev) => {
-            if (ev.data && ev.data.size > 0) {
-              fallbackAudioChunks.push(ev.data);
-            }
-          };
-          recorder.onstop = () => {
-            stream.getTracks().forEach((t) => t.stop());
-          };
-          recorder.start();
-        })
-        .catch(() => {});
-    }
 
-    function createAndStartRecognizer(mySession, isRestart = false) {
-      if (!SpeechRec || !appState.isRecording || mySession !== recognitionSession) return;
-      const rec = new SpeechRec();
-      recognition = rec;
-      rec.lang = 'ko-KR';
-      rec.interimResults = true;
-      rec.maxAlternatives = 5;
-      rec.continuous = true;
+          appState.apiKey = trimmed;
+          try {
+            localStorage.setItem(STORAGE_KEY_API, trimmed);
+          } catch (_) {}
 
-      let segmentFinal = '';
-
-      rec.onresult = (event) => {
-        if (!appState.isRecording || mySession !== recognitionSession) return;
-        let finalChunk = '';
-        let interimChunk = '';
-        for (let i = event.resultIndex; i < event.results.length; i++) {
-          const transcript = (event.results[i][0]?.transcript || '').trim();
-          if (!transcript) continue;
-          hasReceivedSpeech = true;
-          speechErrorReason = '';
-          if (event.results[i].isFinal) {
-            finalChunk += (finalChunk ? ' ' : '') + transcript;
-          } else {
-            interimChunk += (interimChunk ? ' ' : '') + transcript;
+          const ok = await testApiConnection(trimmed);
+          if (ok) {
+            closeKeyModal();
+            showAlert('API 키가 저장되고 연결되었습니다.', 'success');
           }
-        }
-        if (finalChunk) {
-          segmentFinal = [segmentFinal, finalChunk].filter(Boolean).join(' ').trim();
-          latestInterimText = '';
-        } else {
-          latestInterimText = interimChunk;
-        }
-        const previewFinal = [committedFinalText, segmentFinal].filter(Boolean).join(' ').trim();
-        const combined = [previewFinal, latestInterimText].filter(Boolean).join(' ').trim();
-        appState.recognizedText = combined;
-        if (combined) {
-          els.textInput.value = combined;
-        }
-      };
+        });
 
-      rec.onerror = (event) => {
-        if (mySession !== recognitionSession) return;
-        speechErrorReason = event.error || '';
-        if (event.error === 'network' || event.error === 'service-not-allowed') {
-          if (!usingFallbackAudioCapture) {
-            startFallbackAudioRecording();
+        // '교정' 버튼 클릭 시 녹음 중이면 중지 후 즉시 교정 실행, 아니면 입력창 텍스트 교정
+        els.sendTextBtn.addEventListener('click', () => {
+          if (appState.isRecording) {
+            stopVoiceRecording(true);
+            return;
           }
-          els.textInput.placeholder = '말씀하세요 (녹음 후 떼면 AI 음성인식)';
-          return;
-        }
-        if (event.error === 'no-speech' || event.error === 'audio-capture' || event.error === 'aborted') {
-          if (appState.isRecording && !submitOnStop && !restartTimer) {
-            restartTimer = setTimeout(() => {
-              restartTimer = null;
-              if (appState.isRecording && mySession === recognitionSession && !submitOnStop) {
-                createAndStartRecognizer(mySession, true);
-              }
-            }, 120);
-          }
-          return;
-        }
-        if (event.error === 'not-allowed') {
-          appState.isRecording = false;
-          submitOnStop = false;
-          els.waveWrapper.classList.add('hidden');
-          els.waveWrapper.classList.remove('flex');
-          els.holdRecordBtn.classList.remove('recording-glow', 'bg-rose-700');
-          els.recordBtnLabel.textContent = '녹음';
-          els.textInput.placeholder = '말하거나 입력 (한/영/혼합)';
-          stopMicVisualizer();
-          stopFallbackRecorder();
-          destroySpeechInstance();
-          showAlert('마이크 권한이 차단되어 있습니다. 브라우저 설정에서 마이크 권한을 허용해 주세요.', 'error');
-        }
-      };
-
-      rec.onend = () => {
-        if (mySession !== recognitionSession) return;
-        if (segmentFinal) {
-          committedFinalText = [committedFinalText, segmentFinal].filter(Boolean).join(' ').trim();
-          segmentFinal = '';
-        }
-        if (latestInterimText) {
-          committedFinalText = [committedFinalText, latestInterimText].filter(Boolean).join(' ').trim();
-          latestInterimText = '';
-        }
-        syncRecognizedDisplay();
-
-        if (submitOnStop) {
-          submitOnStop = false;
-          finalizeRecognizedInput();
-        } else if (appState.isRecording && !restartTimer && speechErrorReason !== 'network') {
-          restartTimer = setTimeout(() => {
-            restartTimer = null;
-            if (appState.isRecording && mySession === recognitionSession && !submitOnStop) {
-              createAndStartRecognizer(mySession, true);
-            }
-          }, 90);
-        }
-      };
-
-      try {
-        rec.start();
-      } catch (err) {
-        if (!usingFallbackAudioCapture) {
-          startFallbackAudioRecording();
-        }
-        if (appState.isRecording && !submitOnStop && !restartTimer) {
-          restartTimer = setTimeout(() => {
-            restartTimer = null;
-            if (appState.isRecording && mySession === recognitionSession && !submitOnStop) {
-              createAndStartRecognizer(mySession, true);
-            }
-          }, 180);
-        } else if (!isRestart) {
-          appState.isRecording = false;
-          els.waveWrapper.classList.add('hidden');
-          els.waveWrapper.classList.remove('flex');
-          els.holdRecordBtn.classList.remove('recording-glow', 'bg-rose-700');
-          els.recordBtnLabel.textContent = '녹음';
-          els.textInput.placeholder = '말하거나 입력 (한/영/혼합)';
-          stopMicVisualizer();
-          stopFallbackRecorder();
-          destroySpeechInstance();
-          showAlert('음성 인식을 시작하지 못했습니다: ' + err.message, 'error');
-        }
-      }
-    }
-
-    function handleHoldStart() {
-      if (appState.isRecording || isTranscribingOnly) return;
-
-      if (pendingCorrectionTimer) {
-        clearTimeout(pendingCorrectionTimer);
-        pendingCorrectionTimer = null;
-      }
-
-      destroySpeechInstance();
-      const mySession = recognitionSession;
-
-      appState.isRecording = true;
-      appState.recognizedText = '';
-      committedFinalText = '';
-      latestInterimText = '';
-      hasReceivedSpeech = false;
-      speechErrorReason = '';
-      usingFallbackAudioCapture = false;
-      fallbackAudioChunks = [];
-      submitOnStop = false;
-
-      els.textInput.value = '';
-      els.textInput.placeholder = '듣고 있어요... 말씀해 주세요';
-      els.waveWrapper.classList.remove('hidden');
-      els.waveWrapper.classList.add('flex');
-
-      els.holdRecordBtn.classList.add('recording-glow', 'bg-rose-700');
-      els.recordBtnLabel.textContent = '녹음중';
-
-      startMicVisualizer();
-      if (SpeechRec) {
-        createAndStartRecognizer(mySession, false);
-      } else {
-        startFallbackAudioRecording();
-      }
-    }
-
-    function handleHoldEnd() {
-      if (!appState.isRecording) return;
-
-      appState.isRecording = false;
-      submitOnStop = true;
-
-      els.holdRecordBtn.classList.remove('recording-glow', 'bg-rose-700');
-      els.recordBtnLabel.textContent = '녹음';
-      els.waveWrapper.classList.add('hidden');
-      els.waveWrapper.classList.remove('flex');
-      stopMicVisualizer();
-      stopFallbackRecorder();
-
-      const activeRec = recognition;
-      const activeSession = recognitionSession;
-
-      if (activeRec && !usingFallbackAudioCapture) {
-        try {
-          activeRec.stop();
-        } catch (_) {}
-        stopFallbackTimer = setTimeout(() => {
-          if (submitOnStop && activeSession === recognitionSession) {
-            submitOnStop = false;
-            finalizeRecognizedInput();
-          }
-        }, hasReceivedSpeech ? 450 : 850);
-      } else {
-        submitOnStop = false;
-        setTimeout(() => {
-          finalizeRecognizedInput();
-        }, usingFallbackAudioCapture ? 250 : 0);
-      }
-    }
-
-    // 화면 및 기록 초기화
-    function resetAppScreen() {
-      appState.isRecording = false;
-      isTranscribingOnly = false;
-      submitOnStop = false;
-      if (pendingCorrectionTimer) {
-        clearTimeout(pendingCorrectionTimer);
-        pendingCorrectionTimer = null;
-      }
-      destroySpeechInstance();
-      stopMicVisualizer();
-      stopFallbackRecorder();
-
-      els.waveWrapper.classList.add('hidden');
-      els.waveWrapper.classList.remove('flex');
-      els.holdRecordBtn.classList.remove('recording-glow', 'bg-rose-700');
-      els.recordBtnLabel.textContent = '녹음';
-      els.textInput.value = '';
-      els.textInput.placeholder = '말하거나 입력 (한/영/혼합)';
-      hideAlert();
-
-      appState.records = [];
-      Array.from(els.feedContainer.querySelectorAll('article')).forEach((el) => el.remove());
-      if (els.emptyState) {
-        els.emptyState.classList.remove('hidden');
-      }
-      if ('speechSynthesis' in window) {
-        try { window.speechSynthesis.cancel(); } catch (_) {}
-      }
-      showAlert('화면을 새로고침했습니다.', 'success');
-    }
-
-    // 이벤트 리스너 등록
-    function bindEvents() {
-      els.levelBtns.forEach((btn) => {
-        btn.addEventListener('click', () => setLevel(btn.dataset.level));
-      });
-
-      els.refreshBtn.addEventListener('click', resetAppScreen);
-
-      els.openKeyModalBtn.addEventListener('click', () => openKeyModal());
-      els.closeKeyModalBtn.addEventListener('click', closeKeyModal);
-      els.statusPillBtn.addEventListener('click', () => {
-        openKeyModal(appState.connectionDetail, appState.connectionStatus === 'error');
-      });
-      els.closeDiagnosticBtn.addEventListener('click', () => {
-        els.diagnosticBanner.classList.add('hidden');
-      });
-      els.alertCloseBtn.addEventListener('click', hideAlert);
-
-      els.toggleKeyVisibilityBtn.addEventListener('click', () => {
-        const isPwd = els.apiKeyInput.type === 'password';
-        els.apiKeyInput.type = isPwd ? 'text' : 'password';
-        els.toggleKeyVisibilityBtn.textContent = isPwd ? '숨김' : '보기';
-      });
-
-      els.clearKeyBtn.addEventListener('click', () => {
-        els.apiKeyInput.value = '';
-        appState.apiKey = '';
-        try {
-          localStorage.removeItem(STORAGE_KEY_API);
-        } catch (_) {}
-        updateConnectionUI('disconnected', 'API 키가 비워졌습니다. 새 키를 입력해 주세요.');
-        els.modalStatusBox.classList.remove('hidden');
-        els.modalStatusBox.className = 'rounded-xl p-2.5 text-xs leading-relaxed border bg-amber-50 border-amber-200 text-amber-800';
-        els.modalStatusBox.textContent = '저장된 API 키를 비웠습니다. 올바른 키를 입력한 뒤 저장하세요.';
-        els.apiKeyInput.focus();
-      });
-
-      els.testConnectBtn.addEventListener('click', async () => {
-        await testApiConnection(els.apiKeyInput.value);
-      });
-
-      els.saveKeyBtn.addEventListener('click', async () => {
-        const trimmed = (els.apiKeyInput.value || '').trim();
-        if (!trimmed) {
-          els.modalStatusBox.classList.remove('hidden');
-          els.modalStatusBox.className = 'rounded-xl p-2.5 text-xs leading-relaxed border bg-rose-50 border-rose-200 text-rose-800';
-          els.modalStatusBox.textContent = 'API 키를 입력해 주세요.';
-          return;
-        }
-
-        appState.apiKey = trimmed;
-        try {
-          localStorage.setItem(STORAGE_KEY_API, trimmed);
-        } catch (_) {}
-
-        const ok = await testApiConnection(trimmed);
-        if (ok) {
-          closeKeyModal();
-          showAlert('API 키가 저장되고 연결되었습니다.', 'success');
-        }
-      });
-
-      els.sendTextBtn.addEventListener('click', () => {
-        requestCorrection(els.textInput.value);
-      });
-
-      els.textInput.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' && !e.shiftKey) {
-          e.preventDefault();
           requestCorrection(els.textInput.value);
+        });
+
+        els.textInput.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            if (appState.isRecording) {
+              stopVoiceRecording(true);
+              return;
+            }
+            requestCorrection(els.textInput.value);
+          }
+        });
+
+        // 하이브리드 녹음 버튼 제어:
+        // - 350ms 이상 누르고 있다가 떼면(Hold): 즉시 녹음 종료 및 AI 교정 전송
+        // - 350ms 미만으로 짧게 탭하면(Tap): 녹음 상태 유지 -> 다시 탭하거나 '교정' 버튼을 누르면 종료 및 전송
+        let activePointerId = null;
+        let pressInitiated = false;
+
+        const onRecordPressDown = (e) => {
+          if (e && e.button !== undefined && e.button !== 0 && e.pointerType === 'mouse') return;
+          if (e && typeof e.preventDefault === 'function' && e.cancelable) {
+            e.preventDefault();
+          }
+
+          if (e && e.pointerId !== undefined) {
+            activePointerId = e.pointerId;
+            try {
+              els.holdRecordBtn.setPointerCapture(e.pointerId);
+            } catch (_) {}
+          }
+
+          // 이미 탭 토글 모드로 녹음 중이라면 두 번째 터치/클릭에서 종료 및 AI 전송
+          if (appState.isRecording && isTapToggleMode) {
+            pressInitiated = false;
+            stopVoiceRecording(true);
+            return;
+          }
+
+          if (!appState.isRecording) {
+            pressInitiated = true;
+            startVoiceRecording(false);
+          }
+        };
+
+        const onRecordPressUp = (e) => {
+          if (e && e.pointerId !== undefined && activePointerId !== null && e.pointerId !== activePointerId) {
+            return;
+          }
+          if (e && e.pointerId !== undefined && activePointerId === e.pointerId) {
+            try {
+              if (els.holdRecordBtn.hasPointerCapture(e.pointerId)) {
+                els.holdRecordBtn.releasePointerCapture(e.pointerId);
+              }
+            } catch (_) {}
+            activePointerId = null;
+          }
+
+          if (!pressInitiated || !appState.isRecording) return;
+          pressInitiated = false;
+
+          const heldDuration = Date.now() - holdStartTimestamp;
+          if (heldDuration >= 350) {
+            // 350ms 이상 누르고 말한 뒤 떼면 녹음 종료 및 AI 교정 요청
+            stopVoiceRecording(true);
+          } else {
+            // 짧게 탭한 경우 모바일 터치 미스 방지를 위해 녹음을 계속 유지
+            isTapToggleMode = true;
+            els.recordBtnLabel.textContent = '완료';
+            showAlert('녹음 중입니다. 말씀하신 뒤 [완료] 또는 [교정] 버튼을 누르세요.', 'info');
+          }
+        };
+
+        els.holdRecordBtn.addEventListener('pointerdown', onRecordPressDown);
+        els.holdRecordBtn.addEventListener('pointerup', onRecordPressUp);
+        els.holdRecordBtn.addEventListener('pointercancel', () => {
+          activePointerId = null;
+          if (pressInitiated && appState.isRecording) {
+            pressInitiated = false;
+            isTapToggleMode = true;
+            els.recordBtnLabel.textContent = '완료';
+          }
+        });
+
+        window.addEventListener('online', () => {
+          if (appState.apiKey) {
+            testApiConnection();
+          }
+        });
+
+        window.addEventListener('offline', () => {
+          updateConnectionUI('error', '인터넷 연결이 끊어졌습니다 (offline).');
+        });
+
+        window.addEventListener('beforeunload', () => {
+          intentionalStop = true;
+          appState.isRecording = false;
+          clearSpeechTimers();
+          stopWaveAnimation();
+          if (persistentMicStream) {
+            persistentMicStream.getTracks().forEach((t) => {
+              try { t.stop(); } catch (_) {}
+            });
+            persistentMicStream = null;
+          }
+          if (recognition && isRecognizing) {
+            try {
+              recognition.stop();
+            } catch (_) {}
+          }
+        });
+      }
+
+      // 초기 실행
+      async function initApp() {
+        bindEvents();
+
+        // 페이지 로드 시 SpeechRecognition 인스턴스를 1회만 생성해 재사용
+        recognition = initSpeechRecognition();
+        if ((await queryMicPermissionState()) === 'granted') {
+          await ensurePersistentMicStream();
         }
-      });
 
-      // 포인터 이벤트 통합 처리 (모바일 터치 & 마우스)
-      els.holdRecordBtn.addEventListener('pointerdown', (e) => {
-        if (e.button !== undefined && e.button !== 0 && e.pointerType === 'mouse') return;
-        handleHoldStart();
-      });
-      window.addEventListener('pointerup', () => {
-        if (appState.isRecording) handleHoldEnd();
-      });
-      window.addEventListener('pointercancel', () => {
-        if (appState.isRecording) handleHoldEnd();
-      });
+        try {
+          const savedKey = localStorage.getItem(STORAGE_KEY_API) || '';
+          appState.apiKey = savedKey.trim();
+        } catch (_) {}
 
-      window.addEventListener('online', () => {
         if (appState.apiKey) {
           testApiConnection();
-        }
-      });
-
-      window.addEventListener('offline', () => {
-        updateConnectionUI('error', '인터넷 연결이 끊어졌습니다 (offline).');
-      });
-    }
-
-    // 앱 초기화
-    function initApp() {
-      bindEvents();
-
-      try {
-        const savedModel = localStorage.getItem(STORAGE_KEY_MODEL);
-        if (savedModel && MODEL_CANDIDATES.includes(savedModel)) {
-          MODEL_NAME = savedModel;
-        }
-      } catch (_) {}
-
-      try {
-        const savedLevel = localStorage.getItem(STORAGE_KEY_LEVEL);
-        if (savedLevel && LEVEL_META[savedLevel]) {
-          setLevel(savedLevel);
         } else {
-          setLevel('low');
+          updateConnectionUI('disconnected', '최초 진입: Gemini API 키를 입력해 주세요.');
+          openKeyModal('처음 오셨네요! Gemini API 키를 입력해 주세요.', false);
         }
-      } catch (_) {
-        setLevel('low');
       }
 
-      try {
-        const savedKey = localStorage.getItem(STORAGE_KEY_API) || '';
-        appState.apiKey = savedKey.trim();
-      } catch (_) {}
-
-      if (appState.apiKey) {
-        testApiConnection();
-      } else {
-        updateConnectionUI('disconnected', '최초 진입: Gemini API 키를 입력해 주세요.');
-        openKeyModal('처음 오셨네요! Gemini API 키를 입력해 주세요.', false);
-      }
-    }
-
-    window.addEventListener('DOMContentLoaded', initApp);
+      window.addEventListener('DOMContentLoaded', initApp);
+    })();
   </script>
 </body>
 </html>
