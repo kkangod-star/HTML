@@ -520,19 +520,20 @@
   <script>
     /**
      * AI 영어 교정 & 회화 튜터
-     * [핵심 구조 개선: 음성 인식 버퍼 vs 누적 텍스트 저장소 분리]
-     * 1. voiceSegmentBuffer (음성인식 저장공간): 현재 발화/세션 조각이 임시로 담기는 공간
-     * 2. accumulatedTextStore (텍스트 형성 저장공간): 버튼에서 손을 떼기 전까지 발화 조각을 이어 붙이는 누적 저장소
-     *    - 녹음 중 무음(0Hz)이나 브라우저 onend로 세션이 끊겨도 accumulatedTextStore에 저장된 텍스트는 유지되고,
-     *      이어서 "반갑습니다"를 말하면 "안녕하세요 반갑습니다"로 누적 형성됩니다.
-     * 3. 손 떼기(종료) 시점 동작:
-     *    - 교정/번역 모드('main'): 누적된 텍스트를 교정 요청으로 전송
-     *    - 질문 모드('ask'): 자동 전송하지 않고 입력창(#askAiInput)에 텍스트를 남겨 사용자가 확인 후 전송
+     * [핵심 구조 개선: 음성 인식 버퍼 vs 누적 텍스트 저장소 분리 + 스토리지 키 상수 정의]
+     * - STORAGE_KEY_API, STORAGE_KEY_LEVEL, STORAGE_KEY_MODEL을 명시적으로 정의하여
+     *   새 창/재방문 시 API 키와 학습 레벨이 localStorage에 정상 저장 및 자동 복원되도록 수정
+     * - voiceSegmentBuffer (음성인식 저장공간): 현재 발화/세션 조각이 임시로 담기는 공간
+     * - accumulatedTextStore (텍스트 형성 저장공간): 버튼에서 손을 떼기 전까지 발화 조각을 이어 붙이는 누적 저장소
      */
     (function () {
       'use strict';
 
+      // 로컬 스토리지 키 상수 (API 키 · 학습 레벨 · 모델명 영구 저장용)
+      const STORAGE_KEY_API = 'ai_eng_tutor_gemini_api_key_v9';
+      const STORAGE_KEY_LEVEL = 'ai_eng_tutor_learning_level_v9';
       const STORAGE_KEY_MODEL = 'ai_eng_tutor_gemini_model_v9';
+
       const MODEL_CANDIDATES = [
         'gemini-3.5-flash-lite',
         'gemini-3.1-flash-lite',
@@ -913,7 +914,7 @@ Keep formatting clean and easy to read on a mobile screen without raw markdown c
           // 503 과부하 시 0.8초 뒤 같은 모델로 1회 재시도
           if (isOverloaded) {
             await new Promise((resolve) => setTimeout(resolve, 800));
-            const retrySameModel = await runWithModel(targetModel);
+            const retrySameModel = await runWithModel(MODEL_NAME);
             if (retrySameModel.ok) return retrySameModel.data;
           }
 
@@ -1252,11 +1253,6 @@ Return JSON only: {"replyEn":"...","replyKo":"..."}`;
       // [분리형 음성 인식 파이프라인]
       // 1) voiceSegmentBuffer: 현재 발화/세션 조각(확정 final + 중간 interim)이 임시로 저장되는 공간
       // 2) accumulatedTextStore: 버튼에서 손을 떼기 전까지 발화 조각들을 공백으로 이어 붙이는 텍스트 형성 저장소
-      //    - 무음(0Hz)이나 세션 종료로 음성인식 버퍼가 비워지거나 재시작되어도
-      //      accumulatedTextStore에는 "안녕하세요" -> "안녕하세요 반갑습니다" 형태로 계속 누적됩니다.
-      // 3) 손 떼기 시점:
-      //    - 메인(교정/번역) 모드: 누적된 텍스트를 교정 요청으로 전송
-      //    - AI 질문 모드: 자동 전송하지 않고 #askAiInput 입력창에 텍스트를 유지
       // =========================================================================
       const SpeechRecognitionCtor =
         window.SpeechRecognition || window.webkitSpeechRecognition || null;
@@ -1279,8 +1275,8 @@ Return JSON only: {"replyEn":"...","replyKo":"..."}`;
 
       // 2. 텍스트 형성 저장공간 (버튼에서 손을 떼기 전까지 이어지는 누적 문장)
       const accumulatedTextStore = {
-        confirmedSegments: [], // 완료된 발화 조각 배열 (예: ['안녕하세요', '반갑습니다'])
-        currentPreview: ''     // 실시간 미리보기 문장 (예: '안녕하세요 반갑습')
+        confirmedSegments: [],
+        currentPreview: ''
       };
 
       let holdStartTimestamp = 0;
@@ -1318,7 +1314,6 @@ Return JSON only: {"replyEn":"...","replyKo":"..."}`;
         clearVoiceSegmentBuffer();
       }
 
-      // 현재 발화 조각을 누적 텍스트 저장소에 반영 (음성 조각 저장 -> 텍스트 누적 형성)
       function appendVoiceSegmentToStore(finalChunk, interimChunk) {
         const cleanFinal = (finalChunk || '').trim();
         const cleanInterim = (interimChunk || '').trim();
@@ -1352,7 +1347,6 @@ Return JSON only: {"replyEn":"...","replyKo":"..."}`;
         return accumulatedTextStore.currentPreview;
       }
 
-      // 세션이 재시작되거나 무음 후 새 음성이 들어올 때, 직전 조각을 확정 저장소에 고정하고 음성 버퍼를 비움
       function commitAndClearVoiceBuffer() {
         const activePiece = mergeTranscript(
           voiceSegmentBuffer.committedFinal,
@@ -1620,9 +1614,6 @@ Return JSON only: {"replyEn":"...","replyKo":"..."}`;
         }
       }
 
-      // 버튼에서 손을 뗄 때: 누적된 텍스트를 확정하고
-      // - 메인(교정/번역) 모드: 교정 요청 전송
-      // - 질문 모드: 자동 전송하지 않고 #askAiInput 입력창에 유지
       function completeVoiceAndRequestCorrection(targetSnapshot = activeRecordingTarget, shouldAutoSubmit = true) {
         clearSpeechTimers();
         commitAndClearVoiceBuffer();
@@ -1642,7 +1633,6 @@ Return JSON only: {"replyEn":"...","replyKo":"..."}`;
         if (finalText) {
           targetInput.value = finalText;
           if (isAskTarget) {
-            // 질문 모드에서는 입력창에 텍스트만 남겨둠
             targetInput.focus();
           } else if (shouldAutoSubmit) {
             requestCorrection(finalText);
@@ -1667,7 +1657,6 @@ Return JSON only: {"replyEn":"...","replyKo":"..."}`;
 
           rec.onstart = function () {
             isRecognizing = true;
-            // 새 인식 세션이 시작될 때 이전 음성 조각 버퍼를 비우고 누적 저장소에 이어 붙일 준비
             clearVoiceSegmentBuffer();
             if (appState.isRecording && activeRecordingTarget === 'main') {
               els.waveBadge.textContent = getCurrentAccumulatedText() ? '인식중' : '듣는중';
@@ -1716,7 +1705,6 @@ Return JSON only: {"replyEn":"...","replyKo":"..."}`;
             showAlert(`음성 인식 중 오류가 발생했습니다 (${errorCode}).`, 'info');
           };
 
-          // 무음(0Hz) 또는 브라우저 자동 종료 시에도 누적 텍스트 저장소는 유지한 채 즉시 재시작
           rec.onend = function () {
             isRecognizing = false;
             commitAndClearVoiceBuffer();
