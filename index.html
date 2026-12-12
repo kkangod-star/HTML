@@ -221,8 +221,8 @@
           <span class="cute-eq-bar bg-purple-400"></span>
         </div>
 
-        <span id="pitchLevelLabel" class="text-[10px] font-bold text-pink-600 dark:text-pink-300 truncate max-w-[130px]">
-          ♪ 듣는 중
+        <span id="pitchLevelLabel" class="text-[10px] font-bold text-pink-600 dark:text-pink-300 shrink-0">
+          ♪ 0Hz
         </span>
       </div>
 
@@ -1069,14 +1069,37 @@ Return JSON only: {"replyEn":"...","replyKo":"..."}`;
         let finalJoined = '';
         let interimJoined = '';
 
-        for (let i = event.resultIndex; i < event.results.length; i += 1) {
+        // 모바일 브라우저는 event.results 전체(0 ~ length-1)에 누적 결과를 담아 보내므로
+        // 0부터 전체를 한 번만 순회해 현재 세션의 확정/중간 문장을 재구성해야 중복이 쌓이지 않음
+        for (let i = 0; i < event.results.length; i += 1) {
           const res = event.results[i];
           const text = res && res[0] && res[0].transcript ? res[0].transcript.trim() : '';
           if (!text) continue;
           if (res.isFinal) {
-            finalJoined = mergeTranscript(finalJoined, text);
+            if (!finalJoined) {
+              finalJoined = text;
+            } else if (text.startsWith(finalJoined)) {
+              finalJoined = text;
+            } else if (!finalJoined.endsWith(text)) {
+              finalJoined = `${finalJoined} ${text}`.trim();
+            }
           } else {
-            interimJoined = mergeTranscript(interimJoined, text);
+            if (!interimJoined) {
+              interimJoined = text;
+            } else if (text.startsWith(interimJoined)) {
+              interimJoined = text;
+            } else if (!interimJoined.endsWith(text)) {
+              interimJoined = `${interimJoined} ${text}`.trim();
+            }
+          }
+        }
+
+        // 모바일에서 interim 결과가 직전 final 결과를 앞부분에 포함해 내려주는 경우 제거
+        if (finalJoined && interimJoined) {
+          if (interimJoined === finalJoined) {
+            interimJoined = '';
+          } else if (interimJoined.startsWith(finalJoined)) {
+            interimJoined = interimJoined.slice(finalJoined.length).trim();
           }
         }
 
@@ -1097,7 +1120,7 @@ Return JSON only: {"replyEn":"...","replyKo":"..."}`;
         return combined;
       }
 
-      // 녹음 중 변환되는 텍스트를 입력창(#textInput)에 실시간으로 반영
+      // 녹음 중 변환되는 텍스트는 입력창(#textInput)에만 실시간으로 반영
       function syncTranscriptToInput() {
         const turnText = getCurrentTurnTranscript();
         appState.recognizedText = turnText;
@@ -1107,20 +1130,15 @@ Return JSON only: {"replyEn":"...","replyKo":"..."}`;
             els.textInput.scrollLeft = els.textInput.scrollWidth;
           } catch (_) {}
         }
-        if (turnText) {
-          els.waveBadge.textContent = '인식중';
-          els.pitchLevelLabel.textContent = `♪ ${turnText}`;
-        }
       }
 
       function setInterimPreview(previewText, active) {
         if (!els.waveBadge || !els.pitchLevelLabel) return;
         if (active) {
           els.waveBadge.textContent = previewText ? '인식중' : '쫑긋듣는중';
-          els.pitchLevelLabel.textContent = previewText ? `♪ ${previewText}` : '♪ 듣는 중';
         } else {
           els.waveBadge.textContent = '쫑긋듣는중';
-          els.pitchLevelLabel.textContent = '♪ 듣는 중';
+          els.pitchLevelLabel.textContent = '♪ 0Hz';
         }
       }
 
@@ -1159,7 +1177,6 @@ Return JSON only: {"replyEn":"...","replyKo":"..."}`;
           els.recordBtnLabel.textContent = '녹음중';
           const live = getCurrentTurnTranscript();
           els.waveBadge.textContent = live ? '인식중' : '듣는중';
-          els.pitchLevelLabel.textContent = live ? `♪ ${live}` : '♪ 듣는 중';
         }
       }
 
@@ -1197,6 +1214,14 @@ Return JSON only: {"replyEn":"...","replyKo":"..."}`;
           const energy = Math.max(speechActivityPulse, hasLiveText ? 0.75 : 0.25);
           const now = performance.now() * 0.014;
 
+          if (!isOutsideRecordBtn) {
+            els.waveBadge.textContent = hasLiveText || speechActivityPulse > 0.15 ? '인식중' : '쫑긋듣는중';
+            const simulatedHz = speechActivityPulse > 0.08
+              ? Math.round(135 + ((Math.sin(now * 0.9) + 1) * 0.5) * 145 * energy)
+              : 0;
+            els.pitchLevelLabel.textContent = `♪ ${simulatedHz}Hz`;
+          }
+
           eqBars.forEach((bar, idx) => {
             const centerBoost = 1 - Math.abs(idx - (eqBars.length - 1) / 2) * 0.1;
             const wave = (Math.sin(now + idx * 0.85) + 1) * 0.5;
@@ -1222,7 +1247,7 @@ Return JSON only: {"replyEn":"...","replyKo":"..."}`;
           bar.style.height = '6px';
         });
         els.waveBadge.textContent = '쫑긋듣는중';
-        els.pitchLevelLabel.textContent = '♪ 듣는 중';
+        els.pitchLevelLabel.textContent = '♪ 0Hz';
       }
 
       function clearSpeechTimers() {
@@ -1233,158 +1258,6 @@ Return JSON only: {"replyEn":"...","replyKo":"..."}`;
         if (finalizeTimerId !== null) {
           clearTimeout(finalizeTimerId);
           finalizeTimerId = null;
-        }
-      }
-
-      function cancelVoiceRecordingAndReset() {
-        clearSpeechTimers();
-        appState.isRecording = false;
-        intentionalStop = true;
-        isTapToggleMode = false;
-        cancelOnRelease = false;
-        isOutsideRecordBtn = false;
-
-        turnBaselineText = mergeTranscript(committedFinalText, latestInterimText).trim();
-        latestInterimText = '';
-        appState.recognizedText = '';
-        els.textInput.value = '';
-
-        setRecordingVisualState(false);
-        setInterimPreview('', false);
-        showAlert('녹음 버튼을 벗어나 녹음이 취소되고 초기화되었습니다.', 'info');
-      }
-
-      // 단일 SpeechRecognition 인스턴스 생성 (페이지 당 1회 생성해 모바일 권한 중복 팝업 방지)
-      function initSpeechRecognition() {
-        if (!SpeechRecognitionCtor) return null;
-
-        try {
-          const rec = new SpeechRecognitionCtor();
-          rec.lang = 'ko-KR';
-          rec.continuous = true;
-          rec.interimResults = true;
-          rec.maxAlternatives = 1;
-
-          rec.onstart = function () {
-            isRecognizing = true;
-            if (appState.isRecording && !isOutsideRecordBtn) {
-              const live = getCurrentTurnTranscript();
-              els.waveBadge.textContent = live ? '인식중' : '듣는중';
-              els.pitchLevelLabel.textContent = live ? `♪ ${live}` : '♪ 듣는 중';
-            }
-          };
-
-          rec.onspeechstart = function () {
-            speechActivityPulse = 1;
-          };
-
-          rec.onresult = function (event) {
-            if (!appState.isRecording) return;
-
-            speechActivityPulse = 1;
-            const extracted = extractSessionTranscript(event);
-            const rawSessionNow = mergeTranscript(extracted.finalText, extracted.interimText).trim();
-
-            // 새 녹음 턴이 시작된 직후, 브라우저가 이전 세션의 과거 결과를 한 번에 넘기는 경우 기준점을 갱신해 누적 방지
-            if (!lastObservedSessionText && rawSessionNow && !turnBaselineText) {
-              // 정상 첫 발화
-            } else if (
-              turnBaselineText &&
-              rawSessionNow &&
-              rawSessionNow.startsWith(turnBaselineText) &&
-              rawSessionNow.length === turnBaselineText.length
-            ) {
-              return;
-            }
-
-            lastObservedSessionText = rawSessionNow;
-
-            if (extracted.finalText) {
-              committedFinalText = mergeTranscript(committedFinalText, extracted.finalText);
-            }
-            latestInterimText = extracted.interimText;
-
-            syncTranscriptToInput();
-          };
-
-          rec.onerror = function (event) {
-            const errorCode = event && event.error ? event.error : 'unknown';
-
-            if (errorCode === 'aborted') {
-              isRecognizing = false;
-              return;
-            }
-
-            if (errorCode === 'no-speech') {
-              if (appState.isRecording && !getCurrentTurnTranscript()) {
-                els.pitchLevelLabel.textContent = '♪ 듣는 중';
-              }
-              return;
-            }
-
-            if (errorCode === 'not-allowed' || errorCode === 'service-not-allowed') {
-              appState.isRecording = false;
-              intentionalStop = true;
-              userRequestedStop = true;
-              isTapToggleMode = false;
-              clearSpeechTimers();
-              setRecordingVisualState(false);
-              showAlert(
-                '마이크 권한이 거부되었거나 차단되었습니다. 브라우저 주소창 왼쪽의 권한 설정에서 마이크를 허용해 주세요.',
-                'error'
-              );
-              return;
-            }
-
-            if (errorCode === 'audio-capture') {
-              appState.isRecording = false;
-              intentionalStop = true;
-              userRequestedStop = true;
-              isTapToggleMode = false;
-              clearSpeechTimers();
-              setRecordingVisualState(false);
-              showAlert(
-                '사용 가능한 마이크 장치를 찾을 수 없습니다. 마이크 연결 및 시스템 설정을 확인해 주세요.',
-                'error'
-              );
-              return;
-            }
-
-            if (errorCode === 'network') {
-              showAlert(
-                '음성 인식 네트워크가 불안정합니다. 말한 뒤 잠시 후 다시 시도해 주세요.',
-                'info'
-              );
-              return;
-            }
-
-            showAlert('warning', `음성 인식 중 오류가 발생했습니다 (${errorCode}).`);
-          };
-
-          rec.onend = function () {
-            isRecognizing = false;
-            if (!appState.isRecording || intentionalStop || userRequestedStop) {
-              return;
-            }
-            if (restartTimerId !== null) {
-              clearTimeout(restartTimerId);
-            }
-            restartTimerId = window.setTimeout(() => {
-              restartTimerId = null;
-              if (!appState.isRecording || intentionalStop || userRequestedStop || isRecognizing) {
-                return;
-              }
-              try {
-                rec.lang = 'ko-KR';
-                rec.continuous = true;
-                rec.start();
-              } catch (_) {}
-            }, 140);
-          };
-
-          return rec;
-        } catch (_) {
-          return null;
         }
       }
 
@@ -1427,7 +1300,6 @@ Return JSON only: {"replyEn":"...","replyKo":"..."}`;
             if (appState.isRecording && !isOutsideRecordBtn) {
               const live = getCurrentTurnTranscript();
               els.waveBadge.textContent = live ? '인식중' : '듣는중';
-              els.pitchLevelLabel.textContent = live ? `♪ ${live}` : '♪ 듣는 중';
             }
           };
 
@@ -1441,12 +1313,10 @@ Return JSON only: {"replyEn":"...","replyKo":"..."}`;
             speechActivityPulse = 1;
             const extracted = extractSessionTranscript(event);
 
-            if (extracted.finalText) {
-              committedFinalText = mergeTranscript(committedFinalText, extracted.finalText);
-              latestInterimText = '';
-            } else {
-              latestInterimText = extracted.interimText;
-            }
+            // extractSessionTranscript가 현재 세션 전체(0..length-1)를 재구성하므로
+            // 기존 committedFinalText에 다시 이어 붙이지 않고 현재 세션 기준으로 덮어씀
+            committedFinalText = extracted.finalText;
+            latestInterimText = extracted.interimText;
 
             syncTranscriptToInput();
           };
@@ -1460,9 +1330,6 @@ Return JSON only: {"replyEn":"...","replyKo":"..."}`;
             }
 
             if (errorCode === 'no-speech') {
-              if (appState.isRecording && !getCurrentTurnTranscript()) {
-                els.pitchLevelLabel.textContent = '♪ 듣는 중';
-              }
               return;
             }
 
