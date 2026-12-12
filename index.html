@@ -1539,7 +1539,7 @@ Return JSON only: {"replyEn":"...","replyKo":"..."}`;
         if (finalText) {
           targetInput.value = finalText;
           if (activeRecordingTarget === 'ask') {
-            sendAskAiQuestion(finalText);
+            targetInput.focus();
           } else {
             requestCorrection(finalText);
           }
