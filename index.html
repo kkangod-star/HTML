@@ -1467,7 +1467,7 @@ Return JSON only: {"replyEn":"...","replyKo":"..."}`;
       }
 
       // =========================================================================
-      // [분리형 음성 인식 파이프라인]
+      // [분리형 음성 인식 파이프라인 - 장시간 무음/재시작 시 중복 방지 강화]
       // =========================================================================
       const SpeechRecognitionCtor =
         window.SpeechRecognition || window.webkitSpeechRecognition || null;
@@ -1482,11 +1482,13 @@ Return JSON only: {"replyEn":"...","replyKo":"..."}`;
       let eqBars = [];
       let speechActivityPulse = 0;
 
+      // 현재 활성 음성 세션 버퍼 (세션 재시작 시 깔끔히 비워짐)
       const voiceSegmentBuffer = {
         committedFinal: '',
         latestInterim: ''
       };
 
+      // 전체 누적 텍스트 저장소
       const accumulatedTextStore = {
         confirmedSegments: [],
         currentPreview: ''
@@ -1499,21 +1501,56 @@ Return JSON only: {"replyEn":"...","replyKo":"..."}`;
       let activeRecordingTarget = 'main';
       let isCancellingRecording = false;
 
+      function normalizeSpaces(str) {
+        return String(str || '').replace(/\s+/g, ' ').trim();
+      }
+
       function joinPhrases(parts) {
         return (parts || [])
-          .map((s) => String(s || '').trim())
+          .map((s) => normalizeSpaces(s))
           .filter(Boolean)
           .join(' ')
           .trim();
       }
 
+      /**
+       * 앞 문장의 꼬리(tail)와 뒷 문장의 머리(head)가 겹치는 부분을 단어/문자 단위로 제거해
+       * 모바일 Web Speech의 누적·반복 결과로 인한 문장 중첩을 방지합니다.
+       */
       function mergeTranscript(baseText, additionText) {
-        const a = (baseText || '').trim();
-        const b = (additionText || '').trim();
+        const a = normalizeSpaces(baseText);
+        const b = normalizeSpaces(additionText);
         if (!a) return b;
         if (!b) return a;
-        if (a === b || a.endsWith(b)) return a;
+        if (a === b || a.endsWith(b) || a.includes(b) && b.length >= 4 && a.slice(-b.length - 4).includes(b)) {
+          return a;
+        }
         if (b.startsWith(a)) return b;
+
+        // 1) 단어 단위 최대 겹침(overlap) 제거 ("안녕하세요 내" + "내 이름은" -> "안녕하세요 내 이름은")
+        const wordsA = a.split(' ');
+        const wordsB = b.split(' ');
+        const maxWordOverlap = Math.min(wordsA.length, wordsB.length);
+        for (let len = maxWordOverlap; len >= 1; len -= 1) {
+          const tailA = wordsA.slice(-len).join(' ');
+          const headB = wordsB.slice(0, len).join(' ');
+          if (tailA.toLowerCase() === headB.toLowerCase()) {
+            const restB = wordsB.slice(len).join(' ');
+            return restB ? `${a} ${restB}`.trim() : a;
+          }
+        }
+
+        // 2) 한국어 조사/어미 붙임 등으로 공백 경계가 다를 때 문자 단위 끝-시작 겹침 제거 (2글자 이상)
+        const maxCharOverlap = Math.min(a.length, b.length, 32);
+        for (let len = maxCharOverlap; len >= 2; len -= 1) {
+          const tailChars = a.slice(-len);
+          const headChars = b.slice(0, len);
+          if (tailChars.toLowerCase() === headChars.toLowerCase()) {
+            const restChars = b.slice(len).trim();
+            return restChars ? `${a} ${restChars}`.trim() : a;
+          }
+        }
+
         return `${a} ${b}`.trim();
       }
 
@@ -1530,7 +1567,7 @@ Return JSON only: {"replyEn":"...","replyKo":"..."}`;
 
       function seedAccumulatedTextFromExisting(existingText) {
         resetAccumulatedTextStore();
-        const clean = String(existingText || '').trim();
+        const clean = normalizeSpaces(existingText);
         if (clean) {
           accumulatedTextStore.confirmedSegments.push(clean);
           accumulatedTextStore.currentPreview = clean;
@@ -1538,34 +1575,26 @@ Return JSON only: {"replyEn":"...","replyKo":"..."}`;
       }
 
       function appendVoiceSegmentToStore(finalChunk, interimChunk) {
-        const cleanFinal = (finalChunk || '').trim();
-        const cleanInterim = (interimChunk || '').trim();
-        const baseConfirmed = joinPhrases(accumulatedTextStore.confirmedSegments);
+        const cleanFinal = normalizeSpaces(finalChunk);
+        const cleanInterim = normalizeSpaces(interimChunk);
 
-        let effectiveFinal = cleanFinal;
-        if (baseConfirmed && effectiveFinal) {
-          if (effectiveFinal.startsWith(baseConfirmed)) {
-            effectiveFinal = effectiveFinal.slice(baseConfirmed.length).trim();
-          } else if (baseConfirmed.endsWith(effectiveFinal)) {
-            effectiveFinal = '';
+        // 현재까지 확정된 전체 텍스트
+        let baseConfirmed = joinPhrases(accumulatedTextStore.confirmedSegments);
+
+        // 확정된 텍스트가 들어왔다면 기존 확정 문장과 겹침 없이 병합
+        if (cleanFinal) {
+          const mergedConfirmed = mergeTranscript(baseConfirmed, cleanFinal);
+          if (mergedConfirmed !== baseConfirmed) {
+            accumulatedTextStore.confirmedSegments = mergedConfirmed ? [mergedConfirmed] : [];
+            baseConfirmed = mergedConfirmed;
           }
         }
 
-        if (effectiveFinal) {
-          accumulatedTextStore.confirmedSegments.push(effectiveFinal);
-        }
+        // 중간 인식(interim)은 확정 텍스트 뒤에 미리보기로만 겹침 없이 결합 (확정 배열에는 넣지 않음)
+        accumulatedTextStore.currentPreview = cleanInterim
+          ? mergeTranscript(baseConfirmed, cleanInterim)
+          : baseConfirmed;
 
-        const updatedConfirmed = joinPhrases(accumulatedTextStore.confirmedSegments);
-        let effectiveInterim = cleanInterim;
-        if (updatedConfirmed && effectiveInterim) {
-          if (effectiveInterim === updatedConfirmed) {
-            effectiveInterim = '';
-          } else if (effectiveInterim.startsWith(updatedConfirmed)) {
-            effectiveInterim = effectiveInterim.slice(updatedConfirmed.length).trim();
-          }
-        }
-
-        accumulatedTextStore.currentPreview = mergeTranscript(updatedConfirmed, effectiveInterim);
         return accumulatedTextStore.currentPreview;
       }
 
@@ -1573,21 +1602,12 @@ Return JSON only: {"replyEn":"...","replyKo":"..."}`;
         const activePiece = mergeTranscript(
           voiceSegmentBuffer.committedFinal,
           voiceSegmentBuffer.latestInterim
-        ).trim();
+        );
 
         if (activePiece) {
           const currentConfirmed = joinPhrases(accumulatedTextStore.confirmedSegments);
-          let pieceToAdd = activePiece;
-          if (currentConfirmed) {
-            if (pieceToAdd.startsWith(currentConfirmed)) {
-              pieceToAdd = pieceToAdd.slice(currentConfirmed.length).trim();
-            } else if (currentConfirmed.endsWith(pieceToAdd)) {
-              pieceToAdd = '';
-            }
-          }
-          if (pieceToAdd) {
-            accumulatedTextStore.confirmedSegments.push(pieceToAdd);
-          }
+          const mergedConfirmed = mergeTranscript(currentConfirmed, activePiece);
+          accumulatedTextStore.confirmedSegments = mergedConfirmed ? [mergedConfirmed] : [];
         }
 
         clearVoiceSegmentBuffer();
@@ -1601,29 +1621,20 @@ Return JSON only: {"replyEn":"...","replyKo":"..."}`;
 
         for (let i = 0; i < event.results.length; i += 1) {
           const res = event.results[i];
-          const text = res && res[0] && res[0].transcript ? res[0].transcript.trim() : '';
+          const text = res && res[0] && res[0].transcript ? normalizeSpaces(res[0].transcript) : '';
           if (!text) continue;
           if (res.isFinal) {
-            if (!finalJoined) {
-              finalJoined = text;
-            } else if (text.startsWith(finalJoined)) {
-              finalJoined = text;
-            } else if (!finalJoined.endsWith(text)) {
-              finalJoined = `${finalJoined} ${text}`.trim();
-            }
+            finalJoined = mergeTranscript(finalJoined, text);
           } else {
-            if (!interimJoined) {
-              interimJoined = text;
-            } else if (text.startsWith(interimJoined)) {
-              interimJoined = text;
-            } else if (!interimJoined.endsWith(text)) {
-              interimJoined = `${interimJoined} ${text}`.trim();
-            }
+            interimJoined = mergeTranscript(interimJoined, text);
           }
         }
 
         if (finalJoined && interimJoined) {
-          if (interimJoined === finalJoined) {
+          if (
+            interimJoined === finalJoined ||
+            finalJoined.endsWith(interimJoined)
+          ) {
             interimJoined = '';
           } else if (interimJoined.startsWith(finalJoined)) {
             interimJoined = interimJoined.slice(finalJoined.length).trim();
@@ -1650,7 +1661,9 @@ Return JSON only: {"replyEn":"...","replyKo":"..."}`;
         appState.recognizedText = fullText;
         if (appState.isRecording) {
           const targetInput = activeRecordingTarget === 'ask' ? els.askAiInput : els.textInput;
-          targetInput.value = fullText;
+          if (targetInput.value !== fullText) {
+            targetInput.value = fullText;
+          }
           try {
             targetInput.scrollLeft = targetInput.scrollWidth;
             targetInput.scrollTop = targetInput.scrollHeight;
@@ -1976,6 +1989,7 @@ Return JSON only: {"replyEn":"...","replyKo":"..."}`;
                 return;
               }
               try {
+                clearVoiceSegmentBuffer();
                 rec.lang = 'ko-KR';
                 rec.continuous = true;
                 rec.interimResults = true;
