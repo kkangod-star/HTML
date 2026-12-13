@@ -709,7 +709,7 @@
 
           if (textNode.nodeType !== Node.TEXT_NODE) {
             const walker = document.createTreeWalker(textNode, NodeFilter.SHOW_TEXT);
-            let firstText = walker.nextNode();
+            const firstText = walker.nextNode();
             if (!firstText) return '';
             textNode = firstText;
             idx = 0;
@@ -732,7 +732,6 @@
 
           let candidate = text.slice(start, end).replace(/^[-']+|[-']+$/g, '');
           if (!/^[A-Za-z]{2,}$/.test(candidate)) {
-            // 터치 위치가 단어 바로 옆 공백/구두점일 때 주변 텍스트 노드에서 영어 단어 탐색
             const nearbyMatch = text.match(/[A-Za-z]{2,}/g);
             if (nearbyMatch && nearbyMatch.length) {
               candidate = nearbyMatch[0];
@@ -2137,7 +2136,10 @@ Return JSON only: {"replyEn":"...","replyKo":"..."}`;
 
         document.addEventListener('touchstart', (e) => {
           const target = e.target;
-          if (!target || target.closest('button, input, textarea, a, select, label')) return;
+          if (!target || target.closest('button, input, textarea, a, select, label')) {
+            lastTapTime = 0;
+            return;
+          }
           const touch = e.touches && e.touches[0];
           if (!touch) return;
 
@@ -2147,9 +2149,6 @@ Return JSON only: {"replyEn":"...","replyKo":"..."}`;
           const dy = Math.abs(touch.clientY - lastTapY);
 
           if (dt > 0 && dt < 420 && dx < 36 && dy < 36) {
-            if (e.cancelable) {
-              e.preventDefault();
-            }
             lastTapTime = 0;
             handleDoubleTapWord(touch.clientX, touch.clientY, target || lastTapTarget);
           } else {
@@ -2158,7 +2157,194 @@ Return JSON only: {"replyEn":"...","replyKo":"..."}`;
             lastTapY = touch.clientY;
             lastTapTarget = target;
           }
-        }, { passive: false });
+        }, { passive: true });
+
+        els.sendAskAiBtn.addEventListener('click', () => {
+          if (appState.isRecording && activeRecordingTarget === 'ask') {
+            stopVoiceRecording(true, false);
+            return;
+          }
+          sendAskAiQuestion();
+        });
+        els.askAiInput.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            if (appState.isRecording && activeRecordingTarget === 'ask') {
+              stopVoiceRecording(true, false);
+              return;
+            }
+            sendAskAiQuestion();
+          }
+        });
+
+        els.closeKeyModalBtn.addEventListener('click', closeKeyModal);
+        els.statusPillBtn.addEventListener('click', () => {
+          openKeyModal(appState.connectionDetail, appState.connectionStatus === 'error');
+        });
+        els.closeDiagnosticBtn.addEventListener('click', () => {
+          els.diagnosticBanner.classList.add('hidden');
+        });
+        els.alertCloseBtn.addEventListener('click', hideAlert);
+
+        els.toggleKeyVisibilityBtn.addEventListener('click', () => {
+          const isPwd = els.apiKeyInput.type === 'password';
+          els.apiKeyInput.type = isPwd ? 'text' : 'password';
+          els.toggleKeyVisibilityBtn.textContent = isPwd ? '숨김' : '보기';
+        });
+
+        els.clearKeyBtn.addEventListener('click', () => {
+          els.apiKeyInput.value = '';
+          appState.apiKey = '';
+          try {
+            localStorage.removeItem(STORAGE_KEY_API);
+          } catch (_) {}
+          updateConnectionUI('disconnected', 'API 키가 비워졌습니다. 새 키를 입력해 주세요.');
+          els.modalStatusBox.classList.remove('hidden');
+          els.modalStatusBox.className = 'rounded-xl p-2.5 text-xs leading-relaxed border bg-amber-50 border-amber-200 text-amber-800';
+          els.modalStatusBox.textContent = '저장된 API 키를 비웠습니다. 올바른 키를 입력한 뒤 저장하세요.';
+          els.apiKeyInput.focus();
+        });
+
+        els.testConnectBtn.addEventListener('click', async () => {
+          await testApiConnection(els.apiKeyInput.value);
+        });
+
+        els.saveKeyBtn.addEventListener('click', async () => {
+          const trimmed = (els.apiKeyInput.value || '').trim();
+          if (!trimmed) {
+            els.modalStatusBox.classList.remove('hidden');
+            els.modalStatusBox.className = 'rounded-xl p-2.5 text-xs leading-relaxed border bg-rose-50 border-rose-200 text-rose-800';
+            els.modalStatusBox.textContent = 'API 키를 입력해 주세요.';
+            return;
+          }
+
+          appState.apiKey = trimmed;
+          try {
+            localStorage.setItem(STORAGE_KEY_API, trimmed);
+          } catch (_) {}
+
+          const ok = await testApiConnection(trimmed);
+          if (ok) {
+            closeKeyModal();
+            showAlert('API 키가 저장되고 연결되었습니다.', 'success');
+          }
+        });
+
+        els.sendTextBtn.addEventListener('click', () => {
+          if (appState.isRecording) {
+            stopVoiceRecording(true);
+            return;
+          }
+          requestCorrection(els.textInput.value);
+        });
+
+        els.textInput.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            if (appState.isRecording) {
+              stopVoiceRecording(true);
+              return;
+            }
+            requestCorrection(els.textInput.value);
+          }
+        });
+
+        function bindRecordButtonControl(btnEl, targetName, labelEl) {
+          let activePointerId = null;
+          let pressInitiated = false;
+          let touchHandledRecently = false;
+          const allowAutoSubmitOnRelease = targetName !== 'ask';
+
+          const onPressDown = (e) => {
+            if (touchHandledRecently && e && e.pointerType === 'touch') return;
+            if (e && e.button !== undefined && e.button !== 0 && e.pointerType === 'mouse') return;
+            if (e && typeof e.preventDefault === 'function' && e.cancelable) {
+              e.preventDefault();
+            }
+
+            if (e && e.pointerId !== undefined) {
+              activePointerId = e.pointerId;
+            }
+
+            if (appState.isRecording && activeRecordingTarget === targetName && isTapToggleMode) {
+              pressInitiated = false;
+              stopVoiceRecording(true, allowAutoSubmitOnRelease);
+              return;
+            }
+
+            if (!appState.isRecording) {
+              pressInitiated = true;
+              startVoiceRecording(targetName);
+              updateOutsideButtonVisual(false);
+            }
+          };
+
+          const onPressMove = (e) => {
+            if (!pressInitiated || !appState.isRecording || activeRecordingTarget !== targetName) return;
+            if (e && e.pointerId !== undefined && activePointerId !== null && e.pointerId !== activePointerId) {
+              return;
+            }
+            const inside = isPointInsideRecordButton(e.clientX, e.clientY, btnEl);
+            updateOutsideButtonVisual(!inside);
+          };
+
+          const onPressUp = (e) => {
+            if (touchHandledRecently && e && e.pointerType === 'touch') return;
+            if (e && e.pointerId !== undefined && activePointerId !== null && e.pointerId !== activePointerId) {
+              return;
+            }
+            if (e && e.pointerId !== undefined) {
+              activePointerId = null;
+            }
+
+            if (!pressInitiated || !appState.isRecording || activeRecordingTarget !== targetName) return;
+            pressInitiated = false;
+
+            const shouldCancel = cancelOnRelease || (e && !isPointInsideRecordButton(e.clientX, e.clientY, btnEl));
+            if (shouldCancel) {
+              cancelVoiceRecordingAndReset();
+              return;
+            }
+
+            const heldDuration = Date.now() - holdStartTimestamp;
+            if (heldDuration >= 320) {
+              stopVoiceRecording(true, allowAutoSubmitOnRelease);
+            } else {
+              isTapToggleMode = true;
+              labelEl.textContent = '완료';
+              if (targetName === 'main') {
+                showAlert('녹음 중입니다. 말씀하신 뒤 [완료] 또는 [교정] 버튼을 누르세요.', 'info');
+              }
+            }
+          };
+
+          btnEl.addEventListener('pointerdown', onPressDown);
+          window.addEventListener('pointermove', onPressMove);
+          window.addEventListener('pointerup', onPressUp);
+          btnEl.addEventListener('pointercancel', () => {
+            activePointerId = null;
+            if (pressInitiated && appState.isRecording && activeRecordingTarget === targetName) {
+              pressInitiated = false;
+              cancelVoiceRecordingAndReset();
+            }
+          });
+
+          btnEl.addEventListener('touchstart', (e) => {
+            if (e && e.cancelable) e.preventDefault();
+            touchHandledRecently = true;
+            setTimeout(() => { touchHandledRecently = false; }, 320);
+
+            if (appState.isRecording && activeRecordingTarget === targetName && isTapToggleMode) {
+              pressInitiated = false;
+              stopVoiceRecording(true, allowAutoSubmitOnRelease);
+              return;
+            }
+            if (!appState.isRecording) {
+              pressInitiated = true;
+              startVoiceRecording(targetName);
+              updateOutsideButtonVisual(false);
+            }
+          }, { passive: false });
 
           btnEl.addEventListener('touchmove', (e) => {
             if (!pressInitiated || !appState.isRecording || activeRecordingTarget !== targetName) return;
