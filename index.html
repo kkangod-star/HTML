@@ -68,14 +68,14 @@
       }
     }
 
-    @keyframes word-pop {
+    @keyframes bubble-pop {
       0% {
         opacity: 0;
-        transform: translate(-50%, calc(-100% - 2px)) scale(0.92);
+        transform: translate(-50%, -85%) scale(0.92);
       }
       100% {
         opacity: 1;
-        transform: translate(-50%, calc(-100% - 8px)) scale(1);
+        transform: translate(-50%, -100%) scale(1);
       }
     }
 
@@ -97,46 +97,13 @@
       transition: height 50ms ease-out;
     }
 
-    /* 영어 단어 더블터치 한글 뜻 말풍선 */
+    /* 단어 더블터치 간결 한글 뜻 말풍선 */
     #wordMeaningBubble {
       position: fixed;
-      z-index: 70;
+      z-index: 9999;
       pointer-events: none;
-      max-width: 220px;
-      padding: 5px 10px;
-      border-radius: 10px;
-      font-size: 12px;
-      font-weight: 700;
-      line-height: 1.35;
-      text-align: center;
-      color: #ffffff;
-      background: rgba(15, 23, 42, 0.95);
-      box-shadow: 0 6px 18px rgba(15, 23, 42, 0.28);
-      transform: translate(-50%, calc(-100% - 8px));
-      animation: word-pop 0.16s ease-out forwards;
-      transition: opacity 0.25s ease;
-    }
-
-    #wordMeaningBubble::after {
-      content: '';
-      position: absolute;
-      top: 100%;
-      left: 50%;
-      transform: translateX(-50%);
-      border-width: 5px 5px 0 5px;
-      border-style: solid;
-      border-color: rgba(15, 23, 42, 0.95) transparent transparent transparent;
-    }
-
-    @media (prefers-color-scheme: dark) {
-      #wordMeaningBubble {
-        color: #0f172a;
-        background: rgba(248, 250, 252, 0.96);
-        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
-      }
-      #wordMeaningBubble::after {
-        border-color: rgba(248, 250, 252, 0.96) transparent transparent transparent;
-      }
+      transform: translate(-50%, -100%);
+      animation: bubble-pop 140ms ease-out forwards;
     }
 
     .no-scrollbar::-webkit-scrollbar {
@@ -260,7 +227,7 @@
         </div>
         <h2 class="text-sm font-bold">한국어 · 영어 · 섞어 말해도 OK!</h2>
         <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-          오른쪽 <strong class="text-rose-600 dark:text-rose-400">녹음</strong> 버튼을 누르고 말한 뒤 떼거나, 문장을 입력하고 <strong>교정</strong>을 눌러보세요. 영어 단어를 두 번 터치하면 한글 뜻이 바로 뜹니다.
+          오른쪽 <strong class="text-rose-600 dark:text-rose-400">녹음</strong> 버튼을 누르고 말한 뒤 떼거나, 문장을 입력하고 <strong>교정</strong>을 눌러보세요. 영어 단어를 두 번 터치하면 발음과 뜻이 뜹니다.
         </p>
       </div>
     </section>
@@ -325,6 +292,14 @@
       </div>
     </div>
   </footer>
+
+  <!-- 영어 단어 더블터치 한글 뜻 말풍선 -->
+  <div
+    id="wordMeaningBubble"
+    role="status"
+    aria-live="polite"
+    class="hidden px-2.5 py-1 rounded-xl bg-slate-900/95 dark:bg-indigo-600 text-white text-xs font-bold shadow-lg border border-white/15 whitespace-nowrap"
+  ></div>
 
   <!-- Gemini API 키 설정 모달 -->
   <div id="apiKeyModal" class="fixed inset-0 z-50 hidden bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-3">
@@ -402,7 +377,7 @@
           </div>
           <div class="min-w-0">
             <h2 class="text-sm font-extrabold leading-tight truncate">AI 질문 &amp; 답변</h2>
-            <p class="text-[10px] text-slate-500 dark:text-slate-400 truncate">영어 표현·문법·뉘앙스·일반 질문 무엇이든 물어보세요</p>
+            <p class="text-[10px] text-slate-500 dark:text-slate-400 truncate">실제 대화처럼 자연스럽게 이어지는 AI 회화·질문</p>
           </div>
         </div>
         <div class="flex items-center gap-1 shrink-0">
@@ -428,7 +403,7 @@
       <!-- 대화 메시지 스크롤 영역 -->
       <div id="askChatMessages" class="flex-1 overflow-y-auto flex flex-col gap-2.5 pr-0.5 py-1">
         <div class="rounded-2xl bg-slate-100/90 dark:bg-slate-800/80 p-3 text-xs text-slate-700 dark:text-slate-200 leading-relaxed border border-slate-200/70 dark:border-slate-700/70">
-          안녕하세요! 궁금한 영어 표현, 단어 차이, 문법은 물론 어떤 주제든 자유롭게 질문해 주세요. 이전 대화 내용을 기억하며 이어서 답변해 드립니다.
+          안녕하세요! 궁금한 영어 표현이나 어떤 주제든 편하게 이야기해 주세요. 대화하듯 자연스럽게 답하고 관련 질문도 이어갈게요.
         </div>
       </div>
 
@@ -462,9 +437,6 @@
       </div>
     </div>
   </div>
-
-  <!-- 영어 단어 더블터치 간결 한글 뜻 말풍선 -->
-  <div id="wordMeaningBubble" class="hidden" role="tooltip" aria-live="polite"></div>
 
   <!-- 교정 결과 카드 템플릿 -->
   <template id="correctionCardTemplate">
@@ -576,15 +548,13 @@
   <script>
     /**
      * AI 영어 교정 & 회화 튜터
-     * [업데이트 내역]
-     * - 영어 단어 두 번 터치(더블클릭 / 모바일 연속 더블탭) 시 터치한 단어 위치 위에
-     *   작고 간결한 한글 뜻 말풍선만 띄우고 3초 뒤 자동으로 사라지는 기능 추가
-     * - 로컬 기초 사전을 우선 즉시 조회하고, 사전에 없는 단어는 Gemini API로 짧고 간결한 한글 뜻만 조회
+     * - 영어 단어 더블터치 시 단어 바로 위에 간결한 한글 뜻 말풍선(3초 자동 소멸) + 영어 발음 읽기
+     * - 난이도별 대화형 AI 답변: 하/중 1~2문장, 상 최대 3문장
+     * - 입력창 기존 타이핑 내용 뒤에 이어서 음성 녹음 가능, 녹음 취소 시 이전 텍스트 완전 삭제
      */
     (function () {
       'use strict';
 
-      // 로컬 스토리지 키 상수 (API 키 · 학습 레벨 · 모델명 영구 저장용)
       const STORAGE_KEY_API = 'ai_eng_tutor_gemini_api_key_v9';
       const STORAGE_KEY_LEVEL = 'ai_eng_tutor_learning_level_v9';
       const STORAGE_KEY_MODEL = 'ai_eng_tutor_gemini_model_v9';
@@ -596,39 +566,6 @@
         'gemini-3.8-flash'
       ];
       let MODEL_NAME = MODEL_CANDIDATES[0];
-
-      // 자주 쓰이는 기초 영어 단어 즉시 응답 사전 (API 호출 없이 즉시 표시)
-      const QUICK_KO_DICT = {
-        i: '나', me: '나를', my: '나의', mine: '나의 것', you: '너, 당신', your: '너의',
-        he: '그', him: '그를', his: '그의', she: '그녀', her: '그녀의', it: '그것', its: '그것의',
-        we: '우리', us: '우리를', our: '우리의', they: '그들', them: '그들을', their: '그들의',
-        this: '이것', that: '저것', these: '이것들', those: '저것들', here: '여기', there: '거기',
-        what: '무엇', who: '누구', when: '언제', where: '어디', why: '왜', how: '어떻게',
-        yes: '네', no: '아니요', please: '제발, 부탁해요', thanks: '고마워', thank: '고맙다',
-        sorry: '미안해', hello: '안녕', hi: '안녕', bye: '잘 가', goodbye: '안녕히 가세요',
-        good: '좋은', bad: '나쁜', big: '큰', small: '작은', new: '새로운', old: '오래된, 늙은',
-        happy: '행복한', sad: '슬픈', tired: '피곤한', busy: '바쁜', hungry: '배고픈',
-        easy: '쉬운', hard: '어려운, 힘든', fast: '빠른', slow: '느린', nice: '좋은, 멋진',
-        go: '가다', come: '오다', see: '보다', look: '보다', watch: '보다', hear: '듣다', listen: '듣다',
-        speak: '말하다', talk: '이야기하다', say: '말하다', tell: '말하다', ask: '묻다', answer: '대답하다',
-        eat: '먹다', drink: '마시다', sleep: '자다', wake: '깨다', walk: '걷다', run: '달리다',
-        read: '읽다', write: '쓰다', study: '공부하다', learn: '배우다', work: '일하다', play: '놀다',
-        like: '좋아하다', love: '사랑하다', want: '원하다', need: '필요하다', have: '가지다', get: '얻다, 되다',
-        make: '만들다', do: '하다', take: '가져가다, 찍다', give: '주다', know: '알다', think: '생각하다',
-        find: '찾다', help: '돕다', try: '노력하다, 시도하다', start: '시작하다', stop: '멈추다',
-        open: '열다', close: '닫다', buy: '사다', sell: '팔다', wait: '기다리다', meet: '만나다',
-        time: '시간', day: '날, 하루', week: '주', month: '달', year: '년', today: '오늘',
-        tomorrow: '내일', yesterday: '어제', morning: '아침', afternoon: '오후', evening: '저녁', night: '밤',
-        friend: '친구', family: '가족', people: '사람들', home: '집', school: '학교', work_n: '직장, 일',
-        food: '음식', water: '물', coffee: '커피', book: '책', word: '단어', sentence: '문장',
-        weather: '날씨', rain: '비', sun: '해, 태양', city: '도시', country: '나라', money: '돈',
-        way: '방법, 길', thing: '것', place: '장소', idea: '생각, 아이디어', problem: '문제', question: '질문',
-        very: '매우', really: '정말', so: '너무, 그래서', too: '너무, 또한', also: '또한', just: '방금, 그냥',
-        now: '지금', later: '나중에', always: '항상', often: '자주', sometimes: '가끔', never: '결코 ~않다',
-        and: '그리고', but: '하지만', or: '또는', because: '왜냐하면', if: '만약 ~라면', with: '~와 함께',
-        for: '~를 위해', from: '~로부터', to: '~로, ~에게', in: '~안에', on: '~위에', at: '~에',
-        about: '~에 대해', can: '~할 수 있다', will: '~할 것이다', should: '~해야 한다', would: '~할 것이다'
-      };
 
       const LEVEL_META = {
         low: {
@@ -692,6 +629,7 @@
         sendTextBtn: document.getElementById('sendTextBtn'),
         holdRecordBtn: document.getElementById('holdRecordBtn'),
         recordBtnLabel: document.getElementById('recordBtnLabel'),
+        wordMeaningBubble: document.getElementById('wordMeaningBubble'),
         apiKeyModal: document.getElementById('apiKeyModal'),
         closeKeyModalBtn: document.getElementById('closeKeyModalBtn'),
         apiKeyInput: document.getElementById('apiKeyInput'),
@@ -709,61 +647,48 @@
         sendAskAiBtn: document.getElementById('sendAskAiBtn'),
         askRecordBtn: document.getElementById('askRecordBtn'),
         askRecordBtnLabel: document.getElementById('askRecordBtnLabel'),
-        wordMeaningBubble: document.getElementById('wordMeaningBubble'),
         cardTemplate: document.getElementById('correctionCardTemplate')
       };
 
       // =========================================================================
-      // [영어 단어 두 번 터치 → 간결한 한글 뜻 말풍선 + 3초 자동 소멸]
+      // [단어 더블터치 한글 뜻 말풍선 + 영어 발음 읽기]
       // =========================================================================
+      const wordMeaningCache = new Map();
       let bubbleHideTimerId = null;
-      let bubbleFadeTimerId = null;
-      let lastTapInfo = { time: 0, x: 0, y: 0 };
-      const wordMeaningCache = Object.create(null);
 
       function hideWordMeaningBubble() {
         if (bubbleHideTimerId !== null) {
           clearTimeout(bubbleHideTimerId);
           bubbleHideTimerId = null;
         }
-        if (bubbleFadeTimerId !== null) {
-          clearTimeout(bubbleFadeTimerId);
-          bubbleFadeTimerId = null;
-        }
         if (els.wordMeaningBubble) {
           els.wordMeaningBubble.classList.add('hidden');
-          els.wordMeaningBubble.style.opacity = '1';
         }
       }
 
       function showWordMeaningBubble(meaningText, clientX, clientY) {
         if (!els.wordMeaningBubble) return;
-        hideWordMeaningBubble();
-
         const cleanMeaning = String(meaningText || '').trim();
         if (!cleanMeaning) return;
 
+        if (bubbleHideTimerId !== null) {
+          clearTimeout(bubbleHideTimerId);
+          bubbleHideTimerId = null;
+        }
+
         els.wordMeaningBubble.textContent = cleanMeaning;
-        els.wordMeaningBubble.style.opacity = '1';
         els.wordMeaningBubble.classList.remove('hidden');
 
-        // 화면 좌우 여백을 벗어나지 않도록 좌표 보정
-        const pad = 16;
-        const clampedX = Math.max(
-          pad + 50,
-          Math.min(window.innerWidth - pad - 50, clientX || window.innerWidth / 2)
-        );
-        const clampedY = Math.max(46, Math.min(window.innerHeight - 24, clientY || 120));
+        const vw = window.innerWidth || document.documentElement.clientWidth || 360;
+        const margin = 12;
+        const bubbleRect = els.wordMeaningBubble.getBoundingClientRect();
+        const halfW = Math.max(44, bubbleRect.width / 2);
 
-        els.wordMeaningBubble.style.left = `${clampedX}px`;
-        els.wordMeaningBubble.style.top = `${clampedY}px`;
+        const safeX = Math.min(vw - margin - halfW, Math.max(margin + halfW, clientX || vw / 2));
+        const safeY = Math.max(54, (clientY || 120) - 10);
 
-        // 2.75초 뒤 페이드아웃 시작, 3초 뒤 완전히 숨김
-        bubbleFadeTimerId = window.setTimeout(() => {
-          if (els.wordMeaningBubble) {
-            els.wordMeaningBubble.style.opacity = '0';
-          }
-        }, 2750);
+        els.wordMeaningBubble.style.left = `${Math.round(safeX)}px`;
+        els.wordMeaningBubble.style.top = `${Math.round(safeY)}px`;
 
         bubbleHideTimerId = window.setTimeout(() => {
           hideWordMeaningBubble();
@@ -772,13 +697,10 @@
 
       function extractEnglishWordAtPoint(clientX, clientY, targetEl) {
         if (!targetEl) return '';
-        // 입력창, 모달, 버튼 등은 제외하고 텍스트 영역만 대상
-        if (
-          targetEl.closest('button, input, textarea, #apiKeyModal') ||
-          !targetEl.closest('main, #askAiModal')
-        ) {
-          return '';
-        }
+        if (targetEl.closest('button, input, textarea, a, select, label')) return '';
+
+        const allowedContainer = targetEl.closest('article, #askChatMessages');
+        if (!allowedContainer) return '';
 
         let range = null;
         if (typeof document.caretRangeFromPoint === 'function') {
@@ -788,101 +710,83 @@
           if (pos && pos.offsetNode) {
             range = document.createRange();
             range.setStart(pos.offsetNode, pos.offset);
-            range.setEnd(pos.offsetNode, pos.offset);
+            range.collapse(true);
           }
         }
 
-        if (!range || !range.startContainer || range.startContainer.nodeType !== Node.TEXT_NODE) {
-          // 텍스트 노드 직접 클릭 폴백
-          const raw = (targetEl.textContent || '').match(/[A-Za-z]+(?:['’][A-Za-z]+)*/);
-          return raw ? raw[0].toLowerCase() : '';
+        if (range && range.startContainer && range.startContainer.nodeType === Node.TEXT_NODE) {
+          const textNode = range.startContainer;
+          const text = textNode.textContent || '';
+          const offset = Math.min(range.startOffset || 0, text.length);
+          const isWordChar = (ch) => /[A-Za-z'-]/.test(ch);
+
+          let start = offset;
+          while (start > 0 && isWordChar(text[start - 1])) {
+            start -= 1;
+          }
+          let end = offset;
+          while (end < text.length && isWordChar(text[end])) {
+            end += 1;
+          }
+
+          const candidate = text.slice(start, end).replace(/^[-']+|[-']+$/g, '');
+          if (/^[A-Za-z]{2,}$/.test(candidate)) {
+            return candidate.toLowerCase();
+          }
         }
 
-        const text = range.startContainer.textContent || '';
-        const offset = Math.min(range.startOffset, text.length);
-        const isWordChar = (ch) => /[A-Za-z'’-]/.test(ch);
+        const fallbackMatch = (targetEl.textContent || '').match(/[A-Za-z]{2,}/);
+        return fallbackMatch ? fallbackMatch[0].toLowerCase() : '';
+      }
 
-        let start = offset;
-        let end = offset;
-
-        while (start > 0 && isWordChar(text[start - 1])) {
-          start -= 1;
-        }
-        while (end < text.length && isWordChar(text[end])) {
-          end += 1;
-        }
-
-        const candidate = text
-          .slice(start, end)
-          .replace(/^['’-]+|['’-]+$/g, '')
-          .toLowerCase();
-
-        if (!/^[a-z]+(?:['’][a-z]+)?$/.test(candidate)) {
-          return '';
-        }
-        return candidate;
+      function speakEnglishWord(word) {
+        const cleanWord = String(word || '').trim();
+        if (!cleanWord || !('speechSynthesis' in window)) return;
+        try {
+          window.speechSynthesis.cancel();
+          const utter = new SpeechSynthesisUtterance(cleanWord);
+          utter.lang = 'en-US';
+          utter.rate = appState.level === 'low' ? 0.88 : 0.98;
+          window.speechSynthesis.speak(utter);
+        } catch (_) {}
       }
 
       async function lookupConciseKoreanMeaning(word) {
-        const lower = String(word || '').toLowerCase().trim();
-        if (!lower) return '';
+        const normalized = String(word || '').trim().toLowerCase();
+        if (!normalized) return '';
 
-        if (wordMeaningCache[lower]) {
-          return wordMeaningCache[lower];
-        }
-
-        if (QUICK_KO_DICT[lower]) {
-          wordMeaningCache[lower] = QUICK_KO_DICT[lower];
-          return QUICK_KO_DICT[lower];
-        }
-
-        // 단순 복수형/과거형/진행형 폴백 체크
-        const baseCandidates = [];
-        if (lower.endsWith('ies') && lower.length > 3) baseCandidates.push(lower.slice(0, -3) + 'y');
-        if (lower.endsWith('es') && lower.length > 3) baseCandidates.push(lower.slice(0, -2));
-        if (lower.endsWith('s') && lower.length > 2) baseCandidates.push(lower.slice(0, -1));
-        if (lower.endsWith('ed') && lower.length > 3) {
-          baseCandidates.push(lower.slice(0, -2), lower.slice(0, -1));
-        }
-        if (lower.endsWith('ing') && lower.length > 4) {
-          baseCandidates.push(lower.slice(0, -3), lower.slice(0, -3) + 'e');
-        }
-
-        for (const base of baseCandidates) {
-          if (QUICK_KO_DICT[base]) {
-            wordMeaningCache[lower] = QUICK_KO_DICT[base];
-            return QUICK_KO_DICT[base];
-          }
+        if (wordMeaningCache.has(normalized)) {
+          return wordMeaningCache.get(normalized);
         }
 
         if (!(appState.apiKey || '').trim()) {
-          return '뜻을 보려면 API 키를 연결해 주세요';
+          return 'API 키 필요';
         }
 
         try {
           const res = await callGemini({
             contents: [{
               parts: [{
-                text: `Give ONLY the concise Korean meaning (1 to 3 short Korean words, no English, no pronunciation, no explanation) for the English word: "${lower}"`
+                text: `Give ONLY the concise Korean meaning (1 to 3 Korean words max, no English word, no pronunciation, no explanation) for the English word: "${normalized}"`
               }]
             }],
             generationConfig: {
               temperature: 0.1,
-              maxOutputTokens: 32
+              maxOutputTokens: 24
             }
           });
 
-          const rawReply = (res?.candidates?.[0]?.content?.parts?.[0]?.text || '')
-            .replace(/^["'`*#\-\s]+|["'`*#\-\s]+$/g, '')
+          const raw = (res?.candidates?.[0]?.content?.parts?.[0]?.text || '')
+            .replace(/["'`*·•]/g, '')
             .replace(/[A-Za-z]+/g, '')
-            .replace(/\s+/g, ' ')
+            .split('\n')[0]
             .trim();
 
-          const finalMeaning = rawReply || '한글 뜻 없음';
-          wordMeaningCache[lower] = finalMeaning;
-          return finalMeaning;
+          const concise = raw.slice(0, 18) || '뜻 없음';
+          wordMeaningCache.set(normalized, concise);
+          return concise;
         } catch (_) {
-          return '뜻 조회 실패';
+          return '조회 실패';
         }
       }
 
@@ -891,6 +795,7 @@
         if (!word) return;
 
         showWordMeaningBubble('...', clientX, clientY);
+        speakEnglishWord(word);
         const meaning = await lookupConciseKoreanMeaning(word);
         showWordMeaningBubble(meaning, clientX, clientY);
       }
@@ -1056,9 +961,15 @@
         els.askChatMessages.scrollTop = els.askChatMessages.scrollHeight;
 
         const levelCfg = LEVEL_META[appState.level] || LEVEL_META.low;
+        const sentenceRule =
+          appState.level === 'high'
+            ? 'Reply naturally like a real conversation partner in 2 to 3 sentences (maximum 3 sentences), responding to what the user said and adding a related comment or natural follow-up question.'
+            : 'Reply naturally like a real conversation partner in 1 to 2 sentences (maximum 2 sentences), responding to what the user said and adding a related comment or natural follow-up question.';
+
         const sysInstruction = `You are a helpful, friendly, and smart AI assistant and English tutor (like ChatGPT and Gemini).
 Answer the user's questions clearly in Korean (including helpful English examples when relevant).
 Adapt explanation depth to the user's selected learning level: ${levelCfg.instruction}
+${sentenceRule}
 Keep formatting clean and easy to read on a mobile screen without raw markdown clutter.`;
 
         try {
@@ -1067,7 +978,7 @@ Keep formatting clean and easy to read on a mobile screen without raw markdown c
             systemInstruction: { parts: [{ text: sysInstruction }] },
             generationConfig: {
               temperature: 0.5,
-              maxOutputTokens: 700
+              maxOutputTokens: 450
             }
           });
 
@@ -1182,7 +1093,6 @@ Keep formatting clean and easy to read on a mobile screen without raw markdown c
           const isUnavailableModel = status === 404 || /no longer available|not found|not supported/i.test(errText);
           const isOverloaded = status === 503 || /overloaded|high demand|UNAVAILABLE/i.test(errText);
 
-          // 503 과부하 시 0.8초 뒤 같은 모델로 1회 재시도
           if (isOverloaded) {
             await new Promise((resolve) => setTimeout(resolve, 800));
             const retrySameModel = await runWithModel(MODEL_NAME);
@@ -1487,16 +1397,23 @@ Return compact JSON only:
         replyKoEl.textContent = '';
 
         const levelCfg = LEVEL_META[appState.level] || LEVEL_META.low;
+        const sentenceLimitRule =
+          appState.level === 'high'
+            ? 'Use 2 to 3 natural sentences (maximum 3 sentences).'
+            : 'Use 1 to 2 natural sentences (maximum 2 sentences).';
+
         const prompt = `${levelCfg.instruction}
-Reply naturally in English to: "${record.corrected}" (user said: "${record.original}").
+Act like a real, warm English conversation partner, NOT a stiff one-line bot.
+Respond naturally to "${record.corrected}" (user said: "${record.original}"), and include a related thought or natural follow-up question to keep the chat going.
+${sentenceLimitRule}
 Return JSON only: {"replyEn":"...","replyKo":"..."}`;
 
         try {
           const result = await callGemini({
             contents: [{ parts: [{ text: prompt }] }],
             generationConfig: {
-              temperature: 0.3,
-              maxOutputTokens: 180,
+              temperature: 0.45,
+              maxOutputTokens: 240,
               responseMimeType: 'application/json',
               responseSchema: {
                 type: 'OBJECT',
@@ -1511,8 +1428,8 @@ Return JSON only: {"replyEn":"...","replyKo":"..."}`;
 
           const rawJson = result?.candidates?.[0]?.content?.parts?.[0]?.text;
           const parsed = JSON.parse(rawJson || '{}');
-          replyEnEl.textContent = parsed.replyEn || "That's interesting! Tell me more.";
-          replyKoEl.textContent = parsed.replyKo || '흥미롭네요! 더 이야기해 주세요.';
+          replyEnEl.textContent = parsed.replyEn || "That sounds fun! What do you like most about it?";
+          replyKoEl.textContent = parsed.replyKo || '재밌겠네요! 그중에서 뭐가 제일 좋아요?';
         } catch (err) {
           replyEnEl.textContent = '대답을 불러오지 못했습니다.';
           replyKoEl.textContent = err.message;
@@ -1522,8 +1439,6 @@ Return JSON only: {"replyEn":"...","replyKo":"..."}`;
 
       // =========================================================================
       // [분리형 음성 인식 파이프라인]
-      // 1) voiceSegmentBuffer: 현재 발화/세션 조각(확정 final + 중간 interim)이 임시로 저장되는 공간
-      // 2) accumulatedTextStore: 버튼에서 손을 떼기 전까지 발화 조각들을 공백으로 이어 붙이는 텍스트 형성 저장소
       // =========================================================================
       const SpeechRecognitionCtor =
         window.SpeechRecognition || window.webkitSpeechRecognition || null;
@@ -1538,13 +1453,11 @@ Return JSON only: {"replyEn":"...","replyKo":"..."}`;
       let eqBars = [];
       let speechActivityPulse = 0;
 
-      // 1. 음성인식 저장공간 (현재 세션의 확정/중간 조각)
       const voiceSegmentBuffer = {
         committedFinal: '',
         latestInterim: ''
       };
 
-      // 2. 텍스트 형성 저장공간 (버튼에서 손을 떼기 전까지 이어지는 누적 문장)
       const accumulatedTextStore = {
         confirmedSegments: [],
         currentPreview: ''
@@ -1554,7 +1467,8 @@ Return JSON only: {"replyEn":"...","replyKo":"..."}`;
       let isTapToggleMode = false;
       let cancelOnRelease = false;
       let isOutsideRecordBtn = false;
-      let activeRecordingTarget = 'main'; // 'main' | 'ask'
+      let activeRecordingTarget = 'main';
+      let isCancellingRecording = false;
 
       function joinPhrases(parts) {
         return (parts || [])
@@ -1585,10 +1499,18 @@ Return JSON only: {"replyEn":"...","replyKo":"..."}`;
         clearVoiceSegmentBuffer();
       }
 
+      function seedAccumulatedTextFromExisting(existingText) {
+        resetAccumulatedTextStore();
+        const clean = String(existingText || '').trim();
+        if (clean) {
+          accumulatedTextStore.confirmedSegments.push(clean);
+          accumulatedTextStore.currentPreview = clean;
+        }
+      }
+
       function appendVoiceSegmentToStore(finalChunk, interimChunk) {
         const cleanFinal = (finalChunk || '').trim();
         const cleanInterim = (interimChunk || '').trim();
-
         const baseConfirmed = joinPhrases(accumulatedTextStore.confirmedSegments);
 
         let effectiveFinal = cleanFinal;
@@ -1694,6 +1616,7 @@ Return JSON only: {"replyEn":"...","replyKo":"..."}`;
       }
 
       function syncTranscriptToInput() {
+        if (isCancellingRecording) return;
         const fullText = getCurrentAccumulatedText();
         appState.recognizedText = fullText;
         if (appState.isRecording) {
@@ -1862,6 +1785,7 @@ Return JSON only: {"replyEn":"...","replyKo":"..."}`;
 
       function cancelVoiceRecordingAndReset() {
         const prevTarget = activeRecordingTarget;
+        isCancellingRecording = true;
         clearSpeechTimers();
         appState.isRecording = false;
         intentionalStop = true;
@@ -1878,10 +1802,33 @@ Return JSON only: {"replyEn":"...","replyKo":"..."}`;
           els.textInput.value = '';
         }
 
+        if (recognition) {
+          try {
+            recognition.abort();
+          } catch (_) {
+            try {
+              recognition.stop();
+            } catch (_) {}
+          }
+        }
+        isRecognizing = false;
+
         setRecordingVisualState(false);
         setInterimPreview('', false);
+
+        window.setTimeout(() => {
+          resetAccumulatedTextStore();
+          appState.recognizedText = '';
+          if (prevTarget === 'ask') {
+            els.askAiInput.value = '';
+          } else {
+            els.textInput.value = '';
+          }
+          isCancellingRecording = false;
+        }, 160);
+
         if (prevTarget !== 'ask') {
-          showAlert('녹음 버튼을 벗어나 녹음이 취소되고 초기화되었습니다.', 'info');
+          showAlert('녹음이 취소되어 이전 텍스트가 삭제되었습니다.', 'info');
         }
       }
 
@@ -1935,7 +1882,7 @@ Return JSON only: {"replyEn":"...","replyKo":"..."}`;
           };
 
           rec.onresult = function (event) {
-            if (!appState.isRecording) return;
+            if (!appState.isRecording || isCancellingRecording) return;
             speechActivityPulse = 1;
             const { finalText, interimText } = extractSessionTranscript(event);
             voiceSegmentBuffer.committedFinal = finalText;
@@ -1978,6 +1925,13 @@ Return JSON only: {"replyEn":"...","replyKo":"..."}`;
 
           rec.onend = function () {
             isRecognizing = false;
+            if (isCancellingRecording) {
+              resetAccumulatedTextStore();
+              appState.recognizedText = '';
+              els.textInput.value = '';
+              els.askAiInput.value = '';
+              return;
+            }
             commitAndClearVoiceBuffer();
             syncTranscriptToInput();
 
@@ -2024,6 +1978,7 @@ Return JSON only: {"replyEn":"...","replyKo":"..."}`;
         }
 
         activeRecordingTarget = target;
+        isCancellingRecording = false;
         intentionalStop = false;
         userRequestedStop = false;
         isTapToggleMode = false;
@@ -2032,17 +1987,21 @@ Return JSON only: {"replyEn":"...","replyKo":"..."}`;
         appState.isRecording = true;
         holdStartTimestamp = Date.now();
 
-        resetAccumulatedTextStore();
-        appState.recognizedText = '';
         if (target === 'ask') {
-          els.askAiInput.value = '';
+          const existingAsk = (els.askAiInput.value || '').trim();
+          seedAccumulatedTextFromExisting(existingAsk);
+          appState.recognizedText = existingAsk;
+          els.askAiInput.value = existingAsk;
         } else {
-          els.textInput.value = '';
+          const existingMain = (els.textInput.value || '').trim();
+          seedAccumulatedTextFromExisting(existingMain);
+          appState.recognizedText = existingMain;
+          els.textInput.value = existingMain;
         }
 
         hideAlert();
         setRecordingVisualState(true);
-        setInterimPreview('', true);
+        setInterimPreview(getCurrentAccumulatedText(), true);
 
         try {
           recognition.lang = 'ko-KR';
@@ -2128,26 +2087,6 @@ Return JSON only: {"replyEn":"...","replyKo":"..."}`;
       }
 
       function bindEvents() {
-        // 데스크톱 더블클릭 및 모바일 연속 더블탭으로 영어 단어 뜻 말풍선 표시
-        document.addEventListener('dblclick', (e) => {
-          handleDoubleTapWord(e.clientX, e.clientY, e.target);
-        });
-
-        document.addEventListener('touchend', (e) => {
-          if (!e.changedTouches || !e.changedTouches[0]) return;
-          const touch = e.changedTouches[0];
-          const now = Date.now();
-          const dt = now - lastTapInfo.time;
-          const dist = Math.hypot(touch.clientX - lastTapInfo.x, touch.clientY - lastTapInfo.y);
-
-          if (dt > 0 && dt < 340 && dist < 28) {
-            lastTapInfo = { time: 0, x: 0, y: 0 };
-            handleDoubleTapWord(touch.clientX, touch.clientY, e.target);
-          } else {
-            lastTapInfo = { time: now, x: touch.clientX, y: touch.clientY };
-          }
-        }, { passive: true });
-
         els.levelBtns.forEach((btn) => {
           btn.addEventListener('click', () => setLevel(btn.dataset.level));
         });
@@ -2156,6 +2095,33 @@ Return JSON only: {"replyEn":"...","replyKo":"..."}`;
         els.openAskAiBtn.addEventListener('click', openAskAiModal);
         els.closeAskAiModalBtn.addEventListener('click', closeAskAiModal);
         els.clearAskChatBtn.addEventListener('click', resetAskChat);
+
+        document.addEventListener('dblclick', (e) => {
+          handleDoubleTapWord(e.clientX, e.clientY, e.target);
+        });
+
+        let lastTapTime = 0;
+        let lastTapX = 0;
+        let lastTapY = 0;
+        document.addEventListener('touchend', (e) => {
+          if (e.target && e.target.closest('button, input, textarea, a, select, label')) return;
+          const touch = e.changedTouches && e.changedTouches[0];
+          if (!touch) return;
+
+          const now = Date.now();
+          const dt = now - lastTapTime;
+          const dx = Math.abs(touch.clientX - lastTapX);
+          const dy = Math.abs(touch.clientY - lastTapY);
+
+          if (dt > 0 && dt < 340 && dx < 28 && dy < 28) {
+            lastTapTime = 0;
+            handleDoubleTapWord(touch.clientX, touch.clientY, e.target);
+          } else {
+            lastTapTime = now;
+            lastTapX = touch.clientX;
+            lastTapY = touch.clientY;
+          }
+        }, { passive: true });
 
         els.sendAskAiBtn.addEventListener('click', () => {
           if (appState.isRecording && activeRecordingTarget === 'ask') {
