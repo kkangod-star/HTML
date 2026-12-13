@@ -364,7 +364,7 @@
     </div>
   </div>
 
-  <!-- AI 자유 질문 & 답변 모달 (ChatGPT / Gemini 스타일) -->
+  <!-- AI 자유 질문 & 답변 모달 -->
   <div id="askAiModal" class="fixed inset-0 z-50 hidden bg-slate-950/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-3">
     <div class="glass-card w-full max-w-md h-[84vh] sm:h-[78vh] rounded-t-3xl sm:rounded-2xl p-3.5 flex flex-col gap-2.5 shadow-2xl">
       <!-- 모달 헤더 -->
@@ -548,9 +548,9 @@
   <script>
     /**
      * AI 영어 교정 & 회화 튜터
-     * - 영어 단어 더블터치 시 단어 바로 위에 간결한 한글 뜻 말풍선(3초 자동 소멸) + 영어 발음 읽기
+     * - 영어 단어 더블터치 시 영어 발음 읽기 + 단어 위에 간결한 한글 뜻 말풍선(3초 뒤 자동 소멸)
      * - 난이도별 대화형 AI 답변: 하/중 1~2문장, 상 최대 3문장
-     * - 입력창 기존 타이핑 내용 뒤에 이어서 음성 녹음 가능, 녹음 취소 시 이전 텍스트 완전 삭제
+     * - 중복 없는 안정적인 음성 인식 누적, 기존 입력 글자 뒤 이어 녹음, 취소 시 텍스트 초기화
      */
     (function () {
       'use strict';
@@ -1467,7 +1467,7 @@ Return JSON only: {"replyEn":"...","replyKo":"..."}`;
       }
 
       // =========================================================================
-      // [분리형 음성 인식 파이프라인]
+      // [안정형 음성 인식 파이프라인 - 중복 방지 & 기존 문장 뒤 이어 붙이기]
       // =========================================================================
       const SpeechRecognitionCtor =
         window.SpeechRecognition || window.webkitSpeechRecognition || null;
@@ -1482,15 +1482,9 @@ Return JSON only: {"replyEn":"...","replyKo":"..."}`;
       let eqBars = [];
       let speechActivityPulse = 0;
 
-      const voiceSegmentBuffer = {
-        committedFinal: '',
-        latestInterim: ''
-      };
-
-      const accumulatedTextStore = {
-        confirmedSegments: [],
-        currentPreview: ''
-      };
+      let basePrefixText = '';
+      let currentSessionText = '';
+      let committedSessionsText = '';
 
       let holdStartTimestamp = 0;
       let isTapToggleMode = false;
@@ -1499,7 +1493,7 @@ Return JSON only: {"replyEn":"...","replyKo":"..."}`;
       let activeRecordingTarget = 'main';
       let isCancellingRecording = false;
 
-      function joinPhrases(parts) {
+      function joinNonEmpty(parts) {
         return (parts || [])
           .map((s) => String(s || '').trim())
           .filter(Boolean)
@@ -1507,146 +1501,20 @@ Return JSON only: {"replyEn":"...","replyKo":"..."}`;
           .trim();
       }
 
-      function mergeTranscript(baseText, additionText) {
-        const a = (baseText || '').trim();
-        const b = (additionText || '').trim();
-        if (!a) return b;
-        if (!b) return a;
-        if (a === b || a.endsWith(b)) return a;
-        if (b.startsWith(a)) return b;
-        return `${a} ${b}`.trim();
+      function composeDisplayText() {
+        const spokenPart = joinNonEmpty([committedSessionsText, currentSessionText]);
+        return joinNonEmpty([basePrefixText, spokenPart]);
       }
 
-      function clearVoiceSegmentBuffer() {
-        voiceSegmentBuffer.committedFinal = '';
-        voiceSegmentBuffer.latestInterim = '';
-      }
-
-      function resetAccumulatedTextStore() {
-        accumulatedTextStore.confirmedSegments = [];
-        accumulatedTextStore.currentPreview = '';
-        clearVoiceSegmentBuffer();
-      }
-
-      function seedAccumulatedTextFromExisting(existingText) {
-        resetAccumulatedTextStore();
-        const clean = String(existingText || '').trim();
-        if (clean) {
-          accumulatedTextStore.confirmedSegments.push(clean);
-          accumulatedTextStore.currentPreview = clean;
-        }
-      }
-
-      function appendVoiceSegmentToStore(finalChunk, interimChunk) {
-        const cleanFinal = (finalChunk || '').trim();
-        const cleanInterim = (interimChunk || '').trim();
-        const baseConfirmed = joinPhrases(accumulatedTextStore.confirmedSegments);
-
-        let effectiveFinal = cleanFinal;
-        if (baseConfirmed && effectiveFinal) {
-          if (effectiveFinal.startsWith(baseConfirmed)) {
-            effectiveFinal = effectiveFinal.slice(baseConfirmed.length).trim();
-          } else if (baseConfirmed.endsWith(effectiveFinal)) {
-            effectiveFinal = '';
-          }
-        }
-
-        if (effectiveFinal) {
-          accumulatedTextStore.confirmedSegments.push(effectiveFinal);
-        }
-
-        const updatedConfirmed = joinPhrases(accumulatedTextStore.confirmedSegments);
-        let effectiveInterim = cleanInterim;
-        if (updatedConfirmed && effectiveInterim) {
-          if (effectiveInterim === updatedConfirmed) {
-            effectiveInterim = '';
-          } else if (effectiveInterim.startsWith(updatedConfirmed)) {
-            effectiveInterim = effectiveInterim.slice(updatedConfirmed.length).trim();
-          }
-        }
-
-        accumulatedTextStore.currentPreview = mergeTranscript(updatedConfirmed, effectiveInterim);
-        return accumulatedTextStore.currentPreview;
-      }
-
-      function commitAndClearVoiceBuffer() {
-        const activePiece = mergeTranscript(
-          voiceSegmentBuffer.committedFinal,
-          voiceSegmentBuffer.latestInterim
-        ).trim();
-
-        if (activePiece) {
-          const currentConfirmed = joinPhrases(accumulatedTextStore.confirmedSegments);
-          let pieceToAdd = activePiece;
-          if (currentConfirmed) {
-            if (pieceToAdd.startsWith(currentConfirmed)) {
-              pieceToAdd = pieceToAdd.slice(currentConfirmed.length).trim();
-            } else if (currentConfirmed.endsWith(pieceToAdd)) {
-              pieceToAdd = '';
-            }
-          }
-          if (pieceToAdd) {
-            accumulatedTextStore.confirmedSegments.push(pieceToAdd);
-          }
-        }
-
-        clearVoiceSegmentBuffer();
-        accumulatedTextStore.currentPreview = joinPhrases(accumulatedTextStore.confirmedSegments);
-        return accumulatedTextStore.currentPreview;
-      }
-
-      function extractSessionTranscript(event) {
-        let finalJoined = '';
-        let interimJoined = '';
-
-        for (let i = 0; i < event.results.length; i += 1) {
-          const res = event.results[i];
-          const text = res && res[0] && res[0].transcript ? res[0].transcript.trim() : '';
-          if (!text) continue;
-          if (res.isFinal) {
-            if (!finalJoined) {
-              finalJoined = text;
-            } else if (text.startsWith(finalJoined)) {
-              finalJoined = text;
-            } else if (!finalJoined.endsWith(text)) {
-              finalJoined = `${finalJoined} ${text}`.trim();
-            }
-          } else {
-            if (!interimJoined) {
-              interimJoined = text;
-            } else if (text.startsWith(interimJoined)) {
-              interimJoined = text;
-            } else if (!interimJoined.endsWith(text)) {
-              interimJoined = `${interimJoined} ${text}`.trim();
-            }
-          }
-        }
-
-        if (finalJoined && interimJoined) {
-          if (interimJoined === finalJoined) {
-            interimJoined = '';
-          } else if (interimJoined.startsWith(finalJoined)) {
-            interimJoined = interimJoined.slice(finalJoined.length).trim();
-          }
-        }
-
-        return {
-          finalText: finalJoined,
-          interimText: interimJoined
-        };
-      }
-
-      function getCurrentAccumulatedText() {
-        return (
-          accumulatedTextStore.currentPreview ||
-          joinPhrases(accumulatedTextStore.confirmedSegments) ||
-          ''
-        ).trim();
+      function resetVoiceState(prefixText = '') {
+        basePrefixText = String(prefixText || '').trim();
+        currentSessionText = '';
+        committedSessionsText = '';
       }
 
       function syncTranscriptToInput() {
         if (isCancellingRecording) return;
-        const fullText = getCurrentAccumulatedText();
+        const fullText = composeDisplayText();
         appState.recognizedText = fullText;
         if (appState.isRecording) {
           const targetInput = activeRecordingTarget === 'ask' ? els.askAiInput : els.textInput;
@@ -1725,7 +1593,7 @@ Return JSON only: {"replyEn":"...","replyKo":"..."}`;
           els.holdRecordBtn.classList.remove('bg-amber-600');
           els.holdRecordBtn.classList.add('bg-rose-700');
           els.recordBtnLabel.textContent = '녹음중';
-          const live = getCurrentAccumulatedText();
+          const live = composeDisplayText();
           els.waveBadge.textContent = live ? '인식중' : '듣는중';
         }
       }
@@ -1761,7 +1629,7 @@ Return JSON only: {"replyEn":"...","replyKo":"..."}`;
             speechActivityPulse = Math.max(0, speechActivityPulse - 0.05);
           }
 
-          const hasLiveText = Boolean(getCurrentAccumulatedText());
+          const hasLiveText = Boolean(composeDisplayText());
           const energy = Math.max(speechActivityPulse, hasLiveText ? 0.75 : 0.25);
           const now = performance.now() * 0.014;
 
@@ -1823,7 +1691,7 @@ Return JSON only: {"replyEn":"...","replyKo":"..."}`;
         cancelOnRelease = false;
         isOutsideRecordBtn = false;
 
-        resetAccumulatedTextStore();
+        resetVoiceState('');
         appState.recognizedText = '';
         if (prevTarget === 'ask') {
           els.askAiInput.value = '';
@@ -1846,7 +1714,7 @@ Return JSON only: {"replyEn":"...","replyKo":"..."}`;
         setInterimPreview('', false);
 
         window.setTimeout(() => {
-          resetAccumulatedTextStore();
+          resetVoiceState('');
           appState.recognizedText = '';
           if (prevTarget === 'ask') {
             els.askAiInput.value = '';
@@ -1863,18 +1731,21 @@ Return JSON only: {"replyEn":"...","replyKo":"..."}`;
 
       function completeVoiceAndRequestCorrection(targetSnapshot = activeRecordingTarget, shouldAutoSubmit = true) {
         clearSpeechTimers();
-        commitAndClearVoiceBuffer();
+        if (currentSessionText) {
+          committedSessionsText = joinNonEmpty([committedSessionsText, currentSessionText]);
+          currentSessionText = '';
+        }
 
         const isAskTarget = targetSnapshot === 'ask';
         const targetInput = isAskTarget ? els.askAiInput : els.textInput;
         const finalText = (
-          getCurrentAccumulatedText() ||
+          composeDisplayText() ||
           appState.recognizedText ||
           targetInput.value ||
           ''
         ).trim();
 
-        resetAccumulatedTextStore();
+        resetVoiceState('');
         appState.recognizedText = '';
 
         if (finalText) {
@@ -1904,19 +1775,27 @@ Return JSON only: {"replyEn":"...","replyKo":"..."}`;
 
           rec.onstart = function () {
             isRecognizing = true;
-            clearVoiceSegmentBuffer();
+            currentSessionText = '';
             if (appState.isRecording && activeRecordingTarget === 'main') {
-              els.waveBadge.textContent = getCurrentAccumulatedText() ? '인식중' : '듣는중';
+              els.waveBadge.textContent = composeDisplayText() ? '인식중' : '듣는중';
             }
           };
 
           rec.onresult = function (event) {
             if (!appState.isRecording || isCancellingRecording) return;
             speechActivityPulse = 1;
-            const { finalText, interimText } = extractSessionTranscript(event);
-            voiceSegmentBuffer.committedFinal = finalText;
-            voiceSegmentBuffer.latestInterim = interimText;
-            appendVoiceSegmentToStore(finalText, interimText);
+
+            // Chrome/Web Speech API는 event.results 전체(0 ~ event.results.length - 1)를 누적 반환하므로
+            // 각 resultIdx별로 최신 transcript를 모아 한 세션 텍스트로 구성합니다.
+            const chunks = [];
+            for (let i = 0; i < event.results.length; i += 1) {
+              const item = event.results[i];
+              const phrase = item && item[0] && item[0].transcript ? item[0].transcript.trim() : '';
+              if (phrase) {
+                chunks.push(phrase);
+              }
+            }
+            currentSessionText = chunks.join(' ').trim();
             syncTranscriptToInput();
           };
 
@@ -1955,13 +1834,17 @@ Return JSON only: {"replyEn":"...","replyKo":"..."}`;
           rec.onend = function () {
             isRecognizing = false;
             if (isCancellingRecording) {
-              resetAccumulatedTextStore();
+              resetVoiceState('');
               appState.recognizedText = '';
               els.textInput.value = '';
               els.askAiInput.value = '';
               return;
             }
-            commitAndClearVoiceBuffer();
+
+            if (currentSessionText) {
+              committedSessionsText = joinNonEmpty([committedSessionsText, currentSessionText]);
+              currentSessionText = '';
+            }
             syncTranscriptToInput();
 
             if (!appState.isRecording || intentionalStop || userRequestedStop) {
@@ -2016,21 +1899,18 @@ Return JSON only: {"replyEn":"...","replyKo":"..."}`;
         appState.isRecording = true;
         holdStartTimestamp = Date.now();
 
+        const existingText = (target === 'ask' ? els.askAiInput.value : els.textInput.value || '').trim();
+        resetVoiceState(existingText);
+        appState.recognizedText = existingText;
         if (target === 'ask') {
-          const existingAsk = (els.askAiInput.value || '').trim();
-          seedAccumulatedTextFromExisting(existingAsk);
-          appState.recognizedText = existingAsk;
-          els.askAiInput.value = existingAsk;
+          els.askAiInput.value = existingText;
         } else {
-          const existingMain = (els.textInput.value || '').trim();
-          seedAccumulatedTextFromExisting(existingMain);
-          appState.recognizedText = existingMain;
-          els.textInput.value = existingMain;
+          els.textInput.value = existingText;
         }
 
         hideAlert();
         setRecordingVisualState(true);
-        setInterimPreview(getCurrentAccumulatedText(), true);
+        setInterimPreview(composeDisplayText(), true);
 
         try {
           recognition.lang = 'ko-KR';
@@ -2063,7 +1943,10 @@ Return JSON only: {"replyEn":"...","replyKo":"..."}`;
         setRecordingVisualState(false);
         setInterimPreview('', false);
 
-        commitAndClearVoiceBuffer();
+        if (currentSessionText) {
+          committedSessionsText = joinNonEmpty([committedSessionsText, currentSessionText]);
+          currentSessionText = '';
+        }
 
         if (recognition && isRecognizing) {
           try {
@@ -2072,7 +1955,7 @@ Return JSON only: {"replyEn":"...","replyKo":"..."}`;
         }
 
         if (!submitToAi) {
-          resetAccumulatedTextStore();
+          resetVoiceState('');
           appState.recognizedText = '';
           return;
         }
@@ -2099,7 +1982,7 @@ Return JSON only: {"replyEn":"...","replyKo":"..."}`;
         }
 
         setRecordingVisualState(false);
-        resetAccumulatedTextStore();
+        resetVoiceState('');
         appState.recognizedText = '';
         els.textInput.value = '';
         hideAlert();
